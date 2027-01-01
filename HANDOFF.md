@@ -1,20 +1,20 @@
 # 《一立方海》V0.3 双人开发看板
 
-**[G01 已合并到 main](https://github.com/liyiyanya/Sea3D/pull/1)。下一步先核对断桥通行数据。** 净空判断目前独立运行，首关仍使用原来的七条航段。美术版保留在独立分支，玩法组从最新 main 开始，美术组沿用已同步主线的美术分支。
+**[G01 已合并到 main](https://github.com/liyiyanya/Sea3D/pull/1)。美术分支 A03 已接上断桥预览。** 目前测算只给提示，首关仍由原来的七条航段决定。美术版保留在独立分支，玩法组从最新 main 开始，美术组沿用已同步主线的美术分支。
 
 | 谁 | 分支与进度 | 本轮交付 |
 | --- | --- | --- |
-| 发起人和 Codex · 美术 | [art/harbor-v03](https://github.com/liyiyanya/Sea3D/tree/art/harbor-v03) · A02 已集成 G01，待两机试玩 | A03 核对桥洞、船身和水线的位置，设计预览时的通行提示 |
+| 发起人和 Codex · 美术 | [art/harbor-v03](https://github.com/liyiyanya/Sea3D/tree/art/harbor-v03) · A03 已提交，待两机试玩 | 船桥标定、断桥开合、进桥曲线和预览测算 |
 | 伙伴和 Codex · 玩法 | G01 已完成，建议新分支 `gameplay/g02-bridge` | G02 断桥通行报告，先对照现有路线，不改变胜负 |
 | 两人一起 | 合并前各跑一次对应验收 | 检查两种胜利、失败撤销和重开存档，再决定是否让净空判断影响正式路线 |
 
-**美术进度**　[晴昼、落日和月夜实机截图与试玩说明](https://github.com/liyiyanya/Sea3D/blob/art/harbor-v03/ArtSource/README.md) · [c94e482](https://github.com/liyiyanya/Sea3D/commit/c94e48203c0a876888f8a90f9ac4086c0bcea9cb)。Windows 同一工程中 G01 净空、原版及美术版播放测试均通过。真实回港存档与界面交互待两机手动核对。之后先发 PR，附测试结果，双方确认后再合并。
+**美术进度**　[实机截图和试玩方法](https://github.com/liyiyanya/Sea3D/blob/art/harbor-v03/ArtSource/README.md) · [A03 参数及测量依据](https://github.com/liyiyanya/Sea3D/blob/art/harbor-v03/ArtSource/Bridge.md)。Windows 上 G01 净空、原版和美术版播放测试通过。两台电脑还需手动核对交互和回港后重新启动的存档。
 
-## 下一步建议 · 先对照断桥数据
+## 玩法组下一步 · G02 断桥对照
 
 - 玩法组做 G02。在 `OceanCube/Assets/Gameplay/` 新增独立测试，读取首关航段，对抵达断桥的 E02、E06 用 `nextPose` 调用 G01。输出航段、朝向、水深、净高及阻塞原因。两条航线到达断桥时均应为朝向 0。
-- 第一轮可用下方矩形样例做通行、搁浅、桥下过低三组对照。没有采样数据的航段标注“未配置”。样例只用于测试，不写入正式关卡。重复预览不得消耗步数或改变存档。
-- 美术组做 A03。核对船底、最高点和桥洞内缘的局部坐标，标明水线基准。美术版断桥翻转时会下沉，G01 只算旋转，双方要先确定下沉量是否影响判定。视效波纹不参与计算。
+- 对照 A03 时，矩形取局部 X ±0.30、Y 从 −1.20 到 0.92、Z 1.17，吃水 0.19，水上高 0.89。只用于独立测试，其他航段标为“未配置”。保留下方 G01 旧样例做回归。
+- 两条航线到达时桥体均已复位。世界水面 Y 取 0，期望可用水深 1.20、净高 0.92。另测 Y = −1.04 搁浅、Y = 0.05 桥下过低。波纹和开合过程不参与测算。不要把这组样本直接写入正式关卡。
 - 共同确认采样点、单位和数据格式后，再让预览和确认使用同一套判断。保留三步救人、五步救鲸和失败撤销路线。
 
 ## 已完成 · G01 原任务与验收依据
@@ -61,6 +61,6 @@
 
 ## 把下面这段交给伙伴的 Codex
 
-> 请读取 https://github.com/liyiyanya/Sea3D 主分支最新的 HANDOFF.md 与 AGENTS.md。G01 已合并。先检查工作区，保留未提交内容，用上游最新 main 创建 gameplay/g02-bridge。按 G02 做断桥通行报告和测试，先使用测试截面，保留既有路线、画面和存档。完成后提交 PR，注明测试结果和待双方确认的数据。
+> 请读取 https://github.com/liyiyanya/Sea3D 主分支最新的 HANDOFF.md 和 AGENTS.md。你负责 G02。先保护本地改动，已有 G02 分支就沿用，否则从上游最新 main 创建 gameplay/g02-bridge。读取首关航段，用 A03 参考截面对照 E02、E06，报告水深、净高、可否通过和原因，验证其他航段未配置。保留正式通关、预览、画面和存档规则。完成后提交 PR，写明实测与未测项。
 
 上次通过 Fork 提交的伙伴先同步上游 main，在自己的 Fork 推送新分支，再向 liyiyanya/Sea3D 的 main 提交 PR。

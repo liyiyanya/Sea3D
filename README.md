@@ -2,7 +2,7 @@
 
 翻转一座装在玻璃方块里的海港。你有五步，去车站接上居民，再把他们送到灯塔。船会自己沿水路航行，你要做的是决定哪一面朝上。
 
-**双人开发中**　[查看 V0.3 分工和验收路线](HANDOFF.md) · 伙伴和他的 Codex 从 **G01 航道净空判断** 开始。美术组在独立分支处理模型、海水和昼夜变化。
+**双人开发中**　[查看 V0.3 分工和验收路线](HANDOFF.md) · 玩法组继续 G02 断桥对照。美术分支已提供 [A03 进桥预览和试玩说明](https://github.com/liyiyanya/Sea3D/blob/art/harbor-v03/ArtSource/README.md)。
 
 **当前开发工程**　[团结引擎 1.11.4 · 打开与协作说明](OceanCube/README.md)。使用 Hub 打开 OceanCube，加载 Assets/Harbor.unity。以下内容介绍保留的网页参考版。
 
