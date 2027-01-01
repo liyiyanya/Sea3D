@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "id": "L01",
+  "title": "失落的灯塔",
+  "designStatus": "建议的单轴首关规则。逻辑与几何分开验证。",
+  "nodes": {
+    "PORT": "起点码头",
+    "STATION": "车站",
+    "BRIDGE": "断桥",
+    "BAY": "鲸湾",
+    "GATE": "水闸",
+    "LIGHT": "灯塔"
+  },
+  "actions": {
+    "L": -1,
+    "R": 1
+  },
+  "degrees": 90,
+  "moveBudget": 5,
+  "initial": {
+    "node": "PORT",
+    "pose": 0,
+    "left": 5,
+    "passenger": false,
+    "gate": false,
+    "whale": false,
+    "outcome": "playing"
+  },
+  "rules": {
+    "lookup": [
+      "from",
+      "pose",
+      "move"
+    ],
+    "missing": "blockedNoCost",
+    "priority": [
+      "passengerAtLight",
+      "noSteps",
+      "playing"
+    ],
+    "preview": "pure",
+    "commit": "oneEdgeOneStep",
+    "home": "onlyAfterWinAndReturn",
+    "undo": "lastCompleteSnapshot"
+  },
+  "edges": [
+    {
+      "id": "E01",
+      "from": "PORT",
+      "pose": 0,
+      "move": "R",
+      "to": "STATION",
+      "nextPose": 1,
+      "event": "board",
+      "cue": "码头水道接通车站，居民自动登船。"
+    },
+    {
+      "id": "E02",
+      "from": "STATION",
+      "pose": 1,
+      "move": "L",
+      "to": "BRIDGE",
+      "nextPose": 0,
+      "event": "none",
+      "cue": "桥洞露出水面。穿过断桥，前面就是灯塔。"
+    },
+    {
+      "id": "E03",
+      "from": "BRIDGE",
+      "pose": 0,
+      "move": "L",
+      "to": "LIGHT",
+      "nextPose": 3,
+      "event": "dock",
+      "cue": "灯塔就在前方，居民可以上岸了。"
+    },
+    {
+      "id": "E04",
+      "from": "STATION",
+      "pose": 1,
+      "move": "R",
+      "to": "BAY",
+      "nextPose": 2,
+      "event": "none",
+      "cue": "白鲸困在隧道里。绕去救它要多走两步。"
+    },
+    {
+      "id": "E05",
+      "from": "BAY",
+      "pose": 2,
+      "move": "R",
+      "to": "GATE",
+      "nextPose": 3,
+      "event": "none",
+      "cue": "蓄水槽对齐，船靠闸。此刻闸门仍关着。"
+    },
+    {
+      "id": "E06",
+      "from": "GATE",
+      "pose": 3,
+      "move": "R",
+      "to": "BRIDGE",
+      "nextPose": 0,
+      "event": "release",
+      "cue": "开闸灌满隧道，白鲸游出，小船回到断桥。"
+    },
+    {
+      "id": "E07",
+      "from": "BRIDGE",
+      "pose": 0,
+      "move": "R",
+      "to": "STATION",
+      "nextPose": 1,
+      "event": "board",
+      "cue": "折返车站会多用一步。已上船的居民不重复增加。"
+    }
+  ],
+  "examples": [
+    {
+      "moves": "RLL",
+      "node": "LIGHT",
+      "left": 2,
+      "outcome": "won",
+      "whale": false
+    },
+    {
+      "moves": "RRR",
+      "node": "GATE",
+      "left": 2,
+      "outcome": "playing",
+      "whale": false
+    },
+    {
+      "moves": "RRRR",
+      "node": "BRIDGE",
+      "left": 1,
+      "outcome": "playing",
+      "whale": true
+    },
+    {
+      "moves": "RRRRL",
+      "node": "LIGHT",
+      "left": 0,
+      "outcome": "won",
+      "whale": true
+    },
+    {
+      "moves": "RLRLL",
+      "node": "LIGHT",
+      "left": 0,
+      "outcome": "won",
+      "whale": false
+    },
+    {
+      "moves": "RLRLR",
+      "node": "STATION",
+      "left": 0,
+      "outcome": "lost",
+      "whale": false
+    },
+    {
+      "moves": "L",
+      "node": "PORT",
+      "left": 5,
+      "outcome": "playing",
+      "whale": false
+    }
+  ]
+}
