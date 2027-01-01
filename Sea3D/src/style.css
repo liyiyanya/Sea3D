@@ -40,7 +40,9 @@ h1{margin:11px 0 14px -2px;font-size:clamp(34px,3.05vw,62px);letter-spacing:.05e
 #task,aside p{font-size:clamp(15px,1.18vw,21px);color:var(--muted);line-height:1.85;letter-spacing:.018em}
 #counter{margin-top:clamp(21px,3.2vh,46px);max-width:210px;width:84%}
 .stepText{justify-content:space-between;font-size:14px;font-weight:500;letter-spacing:.08em}
-#left{font:600 24px/1.1 Georgia,serif}
+.balance{white-space:nowrap}
+#left,#after{font:600 24px/1.1 Georgia,serif}
+#after{margin-left:.22em;color:#ae461d}
 #steps{gap:6px;margin-top:10px}
 #steps i{height:7px;flex:1;border-radius:2px;background:#a3b9bd61;border:1px solid #65848a20}
 #steps .on{background:#197472}
@@ -64,9 +66,12 @@ aside h2 svg{color:#b94f22}
 #directions button:not(.blocked),#during{background:#165760;color:#fffef5;border-color:#114c5488}
 #directions button:not(.blocked):hover{background:#0a454e}
 #directions button.blocked{color:#627981;background:#f6fafaad}
-#decision button{padding:0 24px}
+#decision button{padding:0 24px;white-space:nowrap}
 #cancel{min-width:105px;gap:7px;font-size:16px}
 #cancel svg{width:20px}
+#decision #compare{min-width:126px;padding:0 16px;gap:8px;font-size:16px;color:#165760}
+#compare svg{width:21px}
+#compare[data-move="R"] svg{transform:scaleX(-1)}
 #go{background:#cc5423;color:white;border-color:#db6b3a;gap:11px;min-width:178px}
 #go:hover:not(:disabled){background:#ac441a}
 #during{padding:0 34px;white-space:nowrap;justify-content:center;font-size:16px}
@@ -105,6 +110,9 @@ dialog footer{font-size:13px;color:#436269;margin-top:18px;border-top:1px solid 
  .mission,aside{width:21vw}h1{font-size:3.45vw}
  #task,aside p{font-size:15px}
  .controls,#stage{left:56%}
+ #decision #compare,#decision #cancel{padding:0 12px;min-width:0}
+ #decision #go{min-width:154px;padding:0 14px}
+ #decision{gap:8px}
 }
 @media(max-width:900px),(max-aspect-ratio:1/1){
  :root{--edge:5vw}
@@ -114,21 +122,29 @@ dialog footer{font-size:13px;color:#436269;margin-top:18px;border-top:1px solid 
  .mission{top:calc(8% + 7px);width:90vw}
  h1{font-size:clamp(24px,3.25vh,34px);margin:0 0 4px}
  .chapter{display:none}
- #counter{position:absolute;top:0;right:0;width:27vw;max-width:160px;margin:0}
+ #counter{position:absolute;top:0;right:0;width:max(30vw,108px);max-width:160px;margin:0}
  #steps{gap:4px;margin-top:4px}#steps i{height:5px}
- #left{font-size:18px}.stepText{font-size:12px}
+ #left,#after{font-size:18px}.stepText{font-size:12px;letter-spacing:0}
  #task,aside p{font-size:14px;line-height:1.55}
  aside{width:90%;bottom:calc(11% + 53px);text-align:center}
  aside h2{justify-content:center;font-size:18px;margin-bottom:3px;gap:4px}
  #passengers{display:none}
  .controls{left:50%;bottom:calc(4.8% + 16px)}
  .controls button,#during{height:56px;min-width:124px;gap:12px;border-radius:16px;font-size:16px}
- #decision button{padding:0 12px}.controls svg{width:23px;height:23px}
+ #decision button{padding:0 9px}.controls svg{width:23px;height:23px}
+ #decision{gap:8px}
+ #decision #compare{min-width:92px;padding:0 10px;font-size:15px;gap:5px}
+ #cancel{min-width:72px;gap:4px}
+ #go{min-width:132px;gap:6px}
  #tools{bottom:4px;left:50%;transform:translateX(-50%);width:max-content;gap:32px;font-size:14px}
  #hint,.birds{display:none}
  .pin{font-size:11px;line-height:16px;padding:2px 7px;transform:translate(-50%,calc(-100% - 11px))}
  .pin:after{height:9px}.pin:before{margin-top:7px}
  #message,#loading{top:17%;left:50%;font-size:13px;width:max-content}
+}
+@media(max-width:360px),(max-height:540px) and (orientation:landscape){
+ #decision #compare,#decision #cancel,#decision #go{padding:0 9px;min-width:0;white-space:nowrap}
+ #cancel svg,#compare svg{display:none}
 }
 @media(max-height:725px) and (max-width:900px){
  header{top:10px}.mission{top:53px}

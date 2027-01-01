@@ -106,17 +106,35 @@ function makeWorld(canvas) {
   const mix=(a,b,p)=>a+(b-a)*p;
   const rotateTo=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
   let lastAngle=NaN, lastTime=0, previewTilt=0, lastNight=-1, lastMotion=false;
+  let previewFrom=0, previewTarget=0, previewElapsed=0;
   let readyPose=null,whaleNear=0;
+  // 只改变布景的相对角度。切换分支从当前画面继续，取消时回到本回合朝向。
+  function showPreview(target,dt,instant) {
+    if (instant) {
+      previewTilt=previewFrom=previewTarget=target;
+      previewElapsed=0;
+      return;
+    }
+    if (target!==previewTarget) {
+      previewFrom=previewTilt;
+      previewTarget=target;
+      previewElapsed=0;
+    }
+    if (previewTilt===target) return;
+    previewElapsed+=dt;
+    const duration=.48*Math.sqrt(Math.abs(target-previewFrom)/quarter);
+    previewTilt=previewElapsed>=duration?target:mix(previewFrom,target,ease(previewElapsed/duration));
+  }
   function draw(t,frameData) {
     const {state,choice,motion,home,memory,reduced}=frameData;
     const dt=Math.min(.1,Math.max(0,t-lastTime));
     lastTime=t;clock.value=t;
     const now=motion?motion.from:state;
     const p=motion?.progress||0;
-    const travel=ease(clamp((p-.46)/.54)),turn=ease(clamp(p/.52));
-    const targetTilt=(!motion && choice && !reduced)?level.actions[choice.edge.move]*.095:0;
-    previewTilt=motion?0:mix(previewTilt,targetTilt,1-Math.exp(-dt*13));
-    if(Math.abs(previewTilt-targetTilt)<.0005)previewTilt=targetTilt;
+    const split=motion?.turnFraction||0;
+    const travel=ease(clamp((p-split)/(1-split))),turn=split?ease(clamp(p/split)):1;
+    const targetTilt=choice?level.actions[choice.edge.move]*quarter:0;
+    showPreview(targetTilt,dt,reduced||!!motion||readyPose!==state);
     const angle=motion ? -now.pose*quarter-mix(motion.startTilt,level.actions[motion.edge.move]*quarter,turn):
       -now.pose*quarter-previewTilt;
     shell.rotation.z=angle;
@@ -180,7 +198,10 @@ function makeWorld(canvas) {
       renderer.shadowMap.needsUpdate=true;
       lastAngle=angle;lastMotion=!!motion;readyPose=state;
     }
-    ocean.update(camera,angle,boat,t,Math.sin(travel*Math.PI),surge,e,refresh);
+    const echo=!home&&!motion&&!state.whale&&(
+      preview?.to==='BAY'||(!preview&&state.node==='BAY')||
+      (state.outcome==='won'&&!memory?.whaleSaved));
+    ocean.update(camera,angle,boat,t,Math.sin(travel*Math.PI),surge,e,refresh,echo?w:null);
     renderer.render(scene,camera);
   }
   return {

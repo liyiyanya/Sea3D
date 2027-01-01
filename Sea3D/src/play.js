@@ -77,13 +77,22 @@ el('sound').onclick=async()=>{
   }catch{toast('此浏览器暂时无法播放音效。');}
 };
 
+function showBudget(left){
+  el('counter').hidden=home;
+  el('left').textContent=left;
+  el('stepLabel').textContent=choice?'预览余步':'剩余步数';
+  el('after').hidden=!choice;
+  el('after').textContent=choice?'→ '+choice.next.left:'';
+  el('steps').innerHTML=Array.from({length:level.moveBudget},(_,i)=>'<i class="'+(i<left?(choice && i===left-1?'next':'on'):'')+'"></i>').join('');
+}
+
 function refresh(){
   const s=voyage.state, won=s.outcome==='won',lost=s.outcome==='lost',playing=!home&&!won&&!lost;
   const last=voyage.route.at(-1);
   let place=names[s.node];
   let story={
     PORT:'右转方块，接通车站的水道。',
-    STATION:last?.id==='E07'?'又回到车站了。居民仍在船上。':'左边露出了桥洞，右边水下闪过一道白影。',
+    STATION:last?.id==='E07'?'又回到车站了。居民仍在船上。':'断桥下有条近路，另一边的水下闪过一道白影。',
     BRIDGE:s.whale?'水闸打开了！白鲸游出隧道，跟上了小船。':'航道穿过了断桥。灯塔就在前方。',
     BAY:'水下的隧道里困着一头白鲸。闸门还没有打开。',
     GATE:'蓄水槽已对齐。再转动一次，让海水灌进隧道。'
@@ -107,9 +116,7 @@ function refresh(){
   el('task').textContent=home?'已保存本次救援。':won?'救援成功，用了 '+(level.moveBudget-s.left)+' 步。':lost?'步数已用尽，未能抵达灯塔。':s.passenger?'把船上的居民送到灯塔。':'5 步内，把车站的居民送到灯塔。';
   el('place').textContent=place;
   el('story').textContent=story;
-  el('counter').hidden=home;
-  el('left').textContent=s.left;
-  el('steps').innerHTML=Array.from({length:level.moveBudget},(_,i)=>'<i class="'+(i<s.left?(choice && i===s.left-1?'next':'on'):'')+'"></i>').join('');
+  showBudget(s.left);
   el('passengers').hidden=!playing||!s.passenger;
   el('onboard').textContent=s.whale?'居民在船上 · 白鲸已脱困':'居民已上船';
   for(const move of ['L','R']){
@@ -120,6 +127,12 @@ function refresh(){
   el('directions').hidden=!!motion||!!choice||!playing;
   el('decision').hidden=!!motion||(!choice&&playing);
   el('cancel').hidden=!choice;
+  const other=choice&&voyage.preview(choice.edge.move==='L'?'R':'L');
+  el('compare').hidden=!other;
+  if(other){
+    el('compare').dataset.move=other.edge.move;
+    el('otherName').textContent='看'+names[other.edge.to];
+  }
   el('confirm').textContent=confirm;
   el('during').hidden=!motion;
   el('undo').disabled=!!motion||!last;
@@ -147,9 +160,15 @@ function confirmTravel(){
   if(voyage.state.outcome==='lost')return undo();
   const from=voyage.state;
   if(!choice||!voyage.commit(choice))return;
-  motion={from,edge:choice.edge,start:performance.now(),startTilt:world.tilt,progress:0};
+  // 预览已转完时直接开船。快速确认只补齐未转完的角度。
+  const startTilt=world.tilt, target=level.actions[choice.edge.move]*Math.PI/2;
+  const turnMs=850*Math.sqrt(Math.abs(target-startTilt)/(Math.PI/2));
+  const duration=turnMs+1000;
+  motion={from,edge:choice.edge,start:performance.now(),startTilt,progress:0,
+    duration,turnFraction:turnMs/duration};
   choice=null;gesture=null;
   effect('sea');
+  showBudget(voyage.state.left);
   el('directions').hidden=true;el('decision').hidden=true;el('during').hidden=false;
   el('during').querySelector('span').textContent='驶向'+names[motion.edge.to]+'…';
   el('undo').disabled=el('reset').disabled=true;
@@ -166,6 +185,7 @@ function restart(){
 
 el('L').onclick=()=>select('L');
 el('R').onclick=()=>select('R');
+el('compare').onclick=()=>{if(choice)select(el('compare').dataset.move);};
 el('cancel').onclick=cancelPreview;
 el('go').onclick=ev=>{if(ev.detail<2)confirmTravel();};
 el('reset').onclick=restart;
@@ -251,7 +271,7 @@ function loop(ms){
   if(!motion&&!gesture&&ms-lastDraw<1000/48-1){requestAnimationFrame(loop);return;}
   lastDraw=ms;
   if(motion){
-    motion.progress=Math.min(1,Math.max(0,(ms-motion.start)/(reduced.matches?125:1850)));
+    motion.progress=Math.min(1,Math.max(0,(ms-motion.start)/(reduced.matches?125:motion.duration)));
     if(motion.progress===1){
       const edge=motion.edge;
       motion=null;

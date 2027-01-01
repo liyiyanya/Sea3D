@@ -47,7 +47,9 @@ h1{margin:11px 0 14px -2px;font-size:clamp(34px,3.05vw,62px);letter-spacing:.05e
 #task,aside p{font-size:clamp(15px,1.18vw,21px);color:var(--muted);line-height:1.85;letter-spacing:.018em}
 #counter{margin-top:clamp(21px,3.2vh,46px);max-width:210px;width:84%}
 .stepText{justify-content:space-between;font-size:14px;font-weight:500;letter-spacing:.08em}
-#left{font:600 24px/1.1 Georgia,serif}
+.balance{white-space:nowrap}
+#left,#after{font:600 24px/1.1 Georgia,serif}
+#after{margin-left:.22em;color:#ae461d}
 #steps{gap:6px;margin-top:10px}
 #steps i{height:7px;flex:1;border-radius:2px;background:#a3b9bd61;border:1px solid #65848a20}
 #steps .on{background:#197472}
@@ -71,9 +73,12 @@ aside h2 svg{color:#b94f22}
 #directions button:not(.blocked),#during{background:#165760;color:#fffef5;border-color:#114c5488}
 #directions button:not(.blocked):hover{background:#0a454e}
 #directions button.blocked{color:#627981;background:#f6fafaad}
-#decision button{padding:0 24px}
+#decision button{padding:0 24px;white-space:nowrap}
 #cancel{min-width:105px;gap:7px;font-size:16px}
 #cancel svg{width:20px}
+#decision #compare{min-width:126px;padding:0 16px;gap:8px;font-size:16px;color:#165760}
+#compare svg{width:21px}
+#compare[data-move="R"] svg{transform:scaleX(-1)}
 #go{background:#cc5423;color:white;border-color:#db6b3a;gap:11px;min-width:178px}
 #go:hover:not(:disabled){background:#ac441a}
 #during{padding:0 34px;white-space:nowrap;justify-content:center;font-size:16px}
@@ -112,6 +117,9 @@ dialog footer{font-size:13px;color:#436269;margin-top:18px;border-top:1px solid 
  .mission,aside{width:21vw}h1{font-size:3.45vw}
  #task,aside p{font-size:15px}
  .controls,#stage{left:56%}
+ #decision #compare,#decision #cancel{padding:0 12px;min-width:0}
+ #decision #go{min-width:154px;padding:0 14px}
+ #decision{gap:8px}
 }
 @media(max-width:900px),(max-aspect-ratio:1/1){
  :root{--edge:5vw}
@@ -121,21 +129,29 @@ dialog footer{font-size:13px;color:#436269;margin-top:18px;border-top:1px solid 
  .mission{top:calc(8% + 7px);width:90vw}
  h1{font-size:clamp(24px,3.25vh,34px);margin:0 0 4px}
  .chapter{display:none}
- #counter{position:absolute;top:0;right:0;width:27vw;max-width:160px;margin:0}
+ #counter{position:absolute;top:0;right:0;width:max(30vw,108px);max-width:160px;margin:0}
  #steps{gap:4px;margin-top:4px}#steps i{height:5px}
- #left{font-size:18px}.stepText{font-size:12px}
+ #left,#after{font-size:18px}.stepText{font-size:12px;letter-spacing:0}
  #task,aside p{font-size:14px;line-height:1.55}
  aside{width:90%;bottom:calc(11% + 53px);text-align:center}
  aside h2{justify-content:center;font-size:18px;margin-bottom:3px;gap:4px}
  #passengers{display:none}
  .controls{left:50%;bottom:calc(4.8% + 16px)}
  .controls button,#during{height:56px;min-width:124px;gap:12px;border-radius:16px;font-size:16px}
- #decision button{padding:0 12px}.controls svg{width:23px;height:23px}
+ #decision button{padding:0 9px}.controls svg{width:23px;height:23px}
+ #decision{gap:8px}
+ #decision #compare{min-width:92px;padding:0 10px;font-size:15px;gap:5px}
+ #cancel{min-width:72px;gap:4px}
+ #go{min-width:132px;gap:6px}
  #tools{bottom:4px;left:50%;transform:translateX(-50%);width:max-content;gap:32px;font-size:14px}
  #hint,.birds{display:none}
  .pin{font-size:11px;line-height:16px;padding:2px 7px;transform:translate(-50%,calc(-100% - 11px))}
  .pin:after{height:9px}.pin:before{margin-top:7px}
  #message,#loading{top:17%;left:50%;font-size:13px;width:max-content}
+}
+@media(max-width:360px),(max-height:540px) and (orientation:landscape){
+ #decision #compare,#decision #cancel,#decision #go{padding:0 9px;min-width:0;white-space:nowrap}
+ #cancel svg,#compare svg{display:none}
 }
 @media(max-height:725px) and (max-width:900px){
  header{top:10px}.mission{top:53px}
@@ -213,7 +229,12 @@ dialog footer{font-size:13px;color:#436269;margin-top:18px;border-top:1px solid 
   <div class="chapter">第 01 关 <i></i></div>
   <h1>失落的灯塔</h1>
   <p id="task">5 步内，把车站的居民送到灯塔。</p>
-  <div id="counter"><div class="stepText"><span>剩余步数</span> <b id="left">5</b></div><div id="steps"></div></div>
+  <div id="counter" aria-live="polite">
+    <div class="stepText"><span id="stepLabel">剩余步数</span>
+      <span class="balance"><b id="left">5</b><b id="after" hidden></b></span>
+    </div>
+    <div id="steps"></div>
+  </div>
 </section>
 <aside aria-live="polite" aria-atomic="true">
   <h2><svg><use href="#pinIcon"/></svg><span id="place">起点码头</span></h2>
@@ -227,6 +248,7 @@ dialog footer{font-size:13px;color:#436269;margin-top:18px;border-top:1px solid 
   </div>
   <div id="decision" hidden>
     <button id="cancel" title="取消预览"><svg><use href="#cross"/></svg>取消</button>
+    <button id="compare" hidden><svg><use href="#turnIcon"/></svg><span id="otherName"></span></button>
     <button id="go"><svg><use href="#boatIcon"/></svg><span id="confirm"></span></button>
   </div>
   <div id="during" hidden><svg><use href="#boatIcon"/></svg><span></span></div>
@@ -243,7 +265,8 @@ dialog footer{font-size:13px;color:#436269;margin-top:18px;border-top:1px solid 
  <p>你转动的是玻璃方块。海面保持水平，橙色小船会沿接通的水道自动前往下一站。</p>
  <h3>观察与翻转</h3>
  <p>右键拖动观察，滚轮缩放，点右上方取景框复位。手机上可用双指拖动或捏合。</p>
- <p>点「左转」或「右转」预览，确认后转动 90°。也可以在方块上横拖至少 24 像素，松手就出发。拖回原点或按 Esc 取消。不通的方向不扣步。</p>
+ <p>点「左转」或「右转」预览转过 90° 后的海港。白点标出航道，橙色数字表示抵达后的余步。有岔路时可以直接换一边看。确认后船才出发。</p>
+ <p>也可以在方块上横拖至少 24 像素，按住预览，松手出发。拖回原点或按 Esc 取消。预览、取消和不通的方向都不扣步。</p>
  <h3>接人和回港</h3>
  <p>在车站自动接人。第 5 步送达仍算成功。胜利后点「确认回港」才会保存。回港后不能再撤销。</p>
  <p id="memory"></p>
@@ -345,7 +368,7 @@ const level = {
       "to": "BRIDGE",
       "nextPose": 0,
       "event": "none",
-      "cue": "桥洞露出，船可以驶到断桥。"
+      "cue": "桥洞露出水面。穿过断桥，前面就是灯塔。"
     },
     {
       "id": "E03",
@@ -355,7 +378,7 @@ const level = {
       "to": "LIGHT",
       "nextPose": 3,
       "event": "dock",
-      "cue": "灯塔航道接通，检查居民是否在船上。"
+      "cue": "灯塔就在前方，居民可以上岸了。"
     },
     {
       "id": "E04",
@@ -365,7 +388,7 @@ const level = {
       "to": "BAY",
       "nextPose": 2,
       "event": "none",
-      "cue": "水流转入鲸湾，白鲸被困在隧道里。"
+      "cue": "白鲸困在隧道里。绕去救它要多走两步。"
     },
     {
       "id": "E05",
@@ -1258,7 +1281,8 @@ function makeOcean(scene, shell, renderer) {
   edges.renderOrder=14;
 
   const surface=new T.Mesh(new T.PlaneGeometry(1,1,128,96),new T.ShaderMaterial({
-    uniforms:{...shared,reflectedMap:{value:target.texture},project:{value:new T.Matrix4()}},
+    uniforms:{...shared,reflectedMap:{value:target.texture},project:{value:new T.Matrix4()},
+      echoCenter:{value:new T.Vector2()},hasEcho:{value:false}},
     vertexShader:`
       uniform float t,ripple;
       varying vec3 w;
@@ -1272,6 +1296,8 @@ function makeOcean(scene, shell, renderer) {
       uniform sampler2D reflectedMap;
       uniform mat4 project;
       uniform vec3 boat;
+      uniform vec2 echoCenter;
+      uniform bool hasEcho;
       uniform float speed,heading,t,ripple,dusk;
       varying vec3 w;
       ${noise}
@@ -1311,6 +1337,16 @@ function makeOcean(scene, shell, renderer) {
         foam+=speed*smoothstep(.05,.42,-local.x)*(1.-smoothstep(.04,.21,wake))*(1.-smoothstep(.5,2.8,-local.x));
         color*=.69+.31*smoothstep(.18,.57,radius);
         foam+=.58*smoothstep(.285,.45,n.x+.07*sin(p.y*41.))*(.62+.3*sin(t*.94+p.x*1.68));
+        // 无声时也能从水下白鲸正上方的两圈涟漪找到线索。
+        if(hasEcho){
+          float d=length(p-echoCenter)+.085*n.x;
+          float phase=fract(t*.38+.29);
+          for(int i=0;i<2;i++){
+            float age=fract(phase+.5*float(i));
+            float ring=abs(d-(.16+1.32*age));
+            foam+=(1.-smoothstep(.012,.055,ring))*smoothstep(0.,.15,age)*(1.-smoothstep(.48,1.,age))*.9;
+          }
+        }
         color=mix(color,vec3(.97,1.,.99),min(1.,foam));
         color*=mix(vec3(1.),vec3(.34,.52,.76),dusk);
         gl_FragColor=vec4(color,.915);
@@ -1354,7 +1390,9 @@ function makeOcean(scene, shell, renderer) {
   scene.add(waterShadow);
   const uniforms=surface.material.uniforms;
   let last=-2;
-  function update(camera,angle,model,seconds,velocity,surge,night,refresh) {
+  function update(camera,angle,model,seconds,velocity,surge,night,refresh,echo) {
+    uniforms.hasEcho.value=!!echo;
+    if(echo)uniforms.echoCenter.value.set(echo.x,echo.z);
     time.value=seconds; boat.value.copy(model.position);
     speed.value=velocity; heading.value=model.rotation.y; ripple.value=surge; dusk.value=night;
     const stretch=9.993/Math.max(Math.abs(Math.cos(angle)),Math.abs(Math.sin(angle)));
@@ -1757,17 +1795,35 @@ function makeWorld(canvas) {
   const mix=(a,b,p)=>a+(b-a)*p;
   const rotateTo=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
   let lastAngle=NaN, lastTime=0, previewTilt=0, lastNight=-1, lastMotion=false;
+  let previewFrom=0, previewTarget=0, previewElapsed=0;
   let readyPose=null,whaleNear=0;
+  // 只改变布景的相对角度。切换分支从当前画面继续，取消时回到本回合朝向。
+  function showPreview(target,dt,instant) {
+    if (instant) {
+      previewTilt=previewFrom=previewTarget=target;
+      previewElapsed=0;
+      return;
+    }
+    if (target!==previewTarget) {
+      previewFrom=previewTilt;
+      previewTarget=target;
+      previewElapsed=0;
+    }
+    if (previewTilt===target) return;
+    previewElapsed+=dt;
+    const duration=.48*Math.sqrt(Math.abs(target-previewFrom)/quarter);
+    previewTilt=previewElapsed>=duration?target:mix(previewFrom,target,ease(previewElapsed/duration));
+  }
   function draw(t,frameData) {
     const {state,choice,motion,home,memory,reduced}=frameData;
     const dt=Math.min(.1,Math.max(0,t-lastTime));
     lastTime=t;clock.value=t;
     const now=motion?motion.from:state;
     const p=motion?.progress||0;
-    const travel=ease(clamp((p-.46)/.54)),turn=ease(clamp(p/.52));
-    const targetTilt=(!motion && choice && !reduced)?level.actions[choice.edge.move]*.095:0;
-    previewTilt=motion?0:mix(previewTilt,targetTilt,1-Math.exp(-dt*13));
-    if(Math.abs(previewTilt-targetTilt)<.0005)previewTilt=targetTilt;
+    const split=motion?.turnFraction||0;
+    const travel=ease(clamp((p-split)/(1-split))),turn=split?ease(clamp(p/split)):1;
+    const targetTilt=choice?level.actions[choice.edge.move]*quarter:0;
+    showPreview(targetTilt,dt,reduced||!!motion||readyPose!==state);
     const angle=motion ? -now.pose*quarter-mix(motion.startTilt,level.actions[motion.edge.move]*quarter,turn):
       -now.pose*quarter-previewTilt;
     shell.rotation.z=angle;
@@ -1831,7 +1887,10 @@ function makeWorld(canvas) {
       renderer.shadowMap.needsUpdate=true;
       lastAngle=angle;lastMotion=!!motion;readyPose=state;
     }
-    ocean.update(camera,angle,boat,t,Math.sin(travel*Math.PI),surge,e,refresh);
+    const echo=!home&&!motion&&!state.whale&&(
+      preview?.to==='BAY'||(!preview&&state.node==='BAY')||
+      (state.outcome==='won'&&!memory?.whaleSaved));
+    ocean.update(camera,angle,boat,t,Math.sin(travel*Math.PI),surge,e,refresh,echo?w:null);
     renderer.render(scene,camera);
   }
   return {
@@ -1922,13 +1981,22 @@ el('sound').onclick=async()=>{
   }catch{toast('此浏览器暂时无法播放音效。');}
 };
 
+function showBudget(left){
+  el('counter').hidden=home;
+  el('left').textContent=left;
+  el('stepLabel').textContent=choice?'预览余步':'剩余步数';
+  el('after').hidden=!choice;
+  el('after').textContent=choice?'→ '+choice.next.left:'';
+  el('steps').innerHTML=Array.from({length:level.moveBudget},(_,i)=>'<i class="'+(i<left?(choice && i===left-1?'next':'on'):'')+'"></i>').join('');
+}
+
 function refresh(){
   const s=voyage.state, won=s.outcome==='won',lost=s.outcome==='lost',playing=!home&&!won&&!lost;
   const last=voyage.route.at(-1);
   let place=names[s.node];
   let story={
     PORT:'右转方块，接通车站的水道。',
-    STATION:last?.id==='E07'?'又回到车站了。居民仍在船上。':'左边露出了桥洞，右边水下闪过一道白影。',
+    STATION:last?.id==='E07'?'又回到车站了。居民仍在船上。':'断桥下有条近路，另一边的水下闪过一道白影。',
     BRIDGE:s.whale?'水闸打开了！白鲸游出隧道，跟上了小船。':'航道穿过了断桥。灯塔就在前方。',
     BAY:'水下的隧道里困着一头白鲸。闸门还没有打开。',
     GATE:'蓄水槽已对齐。再转动一次，让海水灌进隧道。'
@@ -1952,9 +2020,7 @@ function refresh(){
   el('task').textContent=home?'已保存本次救援。':won?'救援成功，用了 '+(level.moveBudget-s.left)+' 步。':lost?'步数已用尽，未能抵达灯塔。':s.passenger?'把船上的居民送到灯塔。':'5 步内，把车站的居民送到灯塔。';
   el('place').textContent=place;
   el('story').textContent=story;
-  el('counter').hidden=home;
-  el('left').textContent=s.left;
-  el('steps').innerHTML=Array.from({length:level.moveBudget},(_,i)=>'<i class="'+(i<s.left?(choice && i===s.left-1?'next':'on'):'')+'"></i>').join('');
+  showBudget(s.left);
   el('passengers').hidden=!playing||!s.passenger;
   el('onboard').textContent=s.whale?'居民在船上 · 白鲸已脱困':'居民已上船';
   for(const move of ['L','R']){
@@ -1965,6 +2031,12 @@ function refresh(){
   el('directions').hidden=!!motion||!!choice||!playing;
   el('decision').hidden=!!motion||(!choice&&playing);
   el('cancel').hidden=!choice;
+  const other=choice&&voyage.preview(choice.edge.move==='L'?'R':'L');
+  el('compare').hidden=!other;
+  if(other){
+    el('compare').dataset.move=other.edge.move;
+    el('otherName').textContent='看'+names[other.edge.to];
+  }
   el('confirm').textContent=confirm;
   el('during').hidden=!motion;
   el('undo').disabled=!!motion||!last;
@@ -1992,9 +2064,15 @@ function confirmTravel(){
   if(voyage.state.outcome==='lost')return undo();
   const from=voyage.state;
   if(!choice||!voyage.commit(choice))return;
-  motion={from,edge:choice.edge,start:performance.now(),startTilt:world.tilt,progress:0};
+  // 预览已转完时直接开船。快速确认只补齐未转完的角度。
+  const startTilt=world.tilt, target=level.actions[choice.edge.move]*Math.PI/2;
+  const turnMs=850*Math.sqrt(Math.abs(target-startTilt)/(Math.PI/2));
+  const duration=turnMs+1000;
+  motion={from,edge:choice.edge,start:performance.now(),startTilt,progress:0,
+    duration,turnFraction:turnMs/duration};
   choice=null;gesture=null;
   effect('sea');
+  showBudget(voyage.state.left);
   el('directions').hidden=true;el('decision').hidden=true;el('during').hidden=false;
   el('during').querySelector('span').textContent='驶向'+names[motion.edge.to]+'…';
   el('undo').disabled=el('reset').disabled=true;
@@ -2011,6 +2089,7 @@ function restart(){
 
 el('L').onclick=()=>select('L');
 el('R').onclick=()=>select('R');
+el('compare').onclick=()=>{if(choice)select(el('compare').dataset.move);};
 el('cancel').onclick=cancelPreview;
 el('go').onclick=ev=>{if(ev.detail<2)confirmTravel();};
 el('reset').onclick=restart;
@@ -2096,7 +2175,7 @@ function loop(ms){
   if(!motion&&!gesture&&ms-lastDraw<1000/48-1){requestAnimationFrame(loop);return;}
   lastDraw=ms;
   if(motion){
-    motion.progress=Math.min(1,Math.max(0,(ms-motion.start)/(reduced.matches?125:1850)));
+    motion.progress=Math.min(1,Math.max(0,(ms-motion.start)/(reduced.matches?125:motion.duration)));
     if(motion.progress===1){
       const edge=motion.edge;
       motion=null;

@@ -64,7 +64,12 @@
   <div class="chapter">第 01 关 <i></i></div>
   <h1>失落的灯塔</h1>
   <p id="task">5 步内，把车站的居民送到灯塔。</p>
-  <div id="counter"><div class="stepText"><span>剩余步数</span> <b id="left">5</b></div><div id="steps"></div></div>
+  <div id="counter" aria-live="polite">
+    <div class="stepText"><span id="stepLabel">剩余步数</span>
+      <span class="balance"><b id="left">5</b><b id="after" hidden></b></span>
+    </div>
+    <div id="steps"></div>
+  </div>
 </section>
 <aside aria-live="polite" aria-atomic="true">
   <h2><svg><use href="#pinIcon"/></svg><span id="place">起点码头</span></h2>
@@ -78,6 +83,7 @@
   </div>
   <div id="decision" hidden>
     <button id="cancel" title="取消预览"><svg><use href="#cross"/></svg>取消</button>
+    <button id="compare" hidden><svg><use href="#turnIcon"/></svg><span id="otherName"></span></button>
     <button id="go"><svg><use href="#boatIcon"/></svg><span id="confirm"></span></button>
   </div>
   <div id="during" hidden><svg><use href="#boatIcon"/></svg><span></span></div>
@@ -94,7 +100,8 @@
  <p>你转动的是玻璃方块。海面保持水平，橙色小船会沿接通的水道自动前往下一站。</p>
  <h3>观察与翻转</h3>
  <p>右键拖动观察，滚轮缩放，点右上方取景框复位。手机上可用双指拖动或捏合。</p>
- <p>点「左转」或「右转」预览，确认后转动 90°。也可以在方块上横拖至少 24 像素，松手就出发。拖回原点或按 Esc 取消。不通的方向不扣步。</p>
+ <p>点「左转」或「右转」预览转过 90° 后的海港。白点标出航道，橙色数字表示抵达后的余步。有岔路时可以直接换一边看。确认后船才出发。</p>
+ <p>也可以在方块上横拖至少 24 像素，按住预览，松手出发。拖回原点或按 Esc 取消。预览、取消和不通的方向都不扣步。</p>
  <h3>接人和回港</h3>
  <p>在车站自动接人。第 5 步送达仍算成功。胜利后点「确认回港」才会保存。回港后不能再撤销。</p>
  <p id="memory"></p>

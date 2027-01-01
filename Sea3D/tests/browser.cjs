@@ -23,6 +23,8 @@ async function verify(browser) {
   const pose = () => page.evaluate(() => world.pose);
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem(storeKey)));
   const idle = () => page.waitForFunction(() => motion === null);
+  const facing = q => page.waitForFunction(
+    pose => Math.abs(Math.sin((world.pose.angle + pose * Math.PI / 2) / 2)) < 1e-8, q);
   const ready = async () => {
     await page.waitForFunction(() => document.querySelector('#loading').hidden);
     assert.ok(await page.evaluate(() => {
@@ -42,7 +44,7 @@ async function verify(browser) {
     assert.equal(await text('left'), String(left));
     assert.equal(await page.evaluate(() => voyage.route.map(e => e.move).join('')), route);
     // 撤销和重来先更新逻辑，真正的方块姿态会在下一帧同步。
-    await page.waitForFunction(q => Math.abs(Math.cos(world.pose.angle + q * Math.PI / 2) - 1) < 1e-5, orientation);
+    await facing(orientation);
     if (outcome === 'playing') assert.equal(await text('place'), level.nodes[node]);
     else assert.equal(await text('confirm'), outcome === 'won' ? '确认回港' : '退回一步');
   }
@@ -50,7 +52,10 @@ async function verify(browser) {
     for (const m of moves) {
       const before = await state();
       await click(m);
+      await facing((before.pose + level.actions[m] + 4) % 4);
       assert.deepEqual(await state(), before);
+      assert.equal(await text('left'), String(before.left));
+      assert.equal(await text('after'), '→ ' + (before.left - 1));
       assert.equal(await page.evaluate(() => choice?.edge.move), m);
       await click('go');
       await idle();
@@ -67,6 +72,8 @@ async function verify(browser) {
     await check('L');
     await click('R');
     await page.waitForFunction(() => !document.querySelector('#nextPin').hidden);
+    await facing(1);
+    assert.equal(await page.locator('#compare').isVisible(), false);
     assert.equal(await text('nextName'), level.nodes.STATION);
     await key('ArrowLeft');
     assert.equal(await page.evaluate(() => choice), null);
@@ -112,6 +119,36 @@ async function verify(browser) {
     assert.equal((await state()).node, 'STATION');
     assert.equal(await text('Lto'), '断桥');
     assert.equal(await text('Rto'), '鲸湾');
+    const station = await state();
+    await click('L');
+    await facing(0);
+    assert.equal(await text('otherName'), '看鲸湾');
+    await click('compare');
+    await facing(2);
+    assert.equal(await text('nextName'), '鲸湾');
+    assert.equal(await text('otherName'), '看断桥');
+    assert.equal(await text('left'), '4');
+    assert.equal(await text('after'), '→ 3');
+    assert.deepEqual(await state(), station);
+    assert.equal(await page.evaluate(() => voyage.route.length), 1);
+    assert.equal(await saved(), null);
+    for (const [width,height] of [[320,568],[390,844],[910,700]]) {
+      await page.setViewportSize({width,height});
+      const fits = await page.evaluate(() => {
+        const bar = document.querySelector('#decision').getBoundingClientRect();
+        const tools = document.querySelector('#tools').getBoundingClientRect();
+        const name = document.querySelector('#otherName');
+        const row = name.getBoundingClientRect().height <= parseFloat(getComputedStyle(name).lineHeight) + 1;
+        return row && bar.left >= 0 && bar.right <= innerWidth &&
+          (bar.bottom <= tools.top || bar.right <= tools.left);
+      });
+      assert.ok(fits, '分岔预览按钮需在一行内显示且不挡住撤销，宽度 ' + width);
+    }
+    await page.setViewportSize({width:1280,height:800});
+    await click('cancel');
+    await facing(1);
+    assert.deepEqual(await state(), station);
+    assert.equal(await page.locator('#after').isVisible(), false);
     await key('z');
     await check('L');
     console.log('OK  WebGL、非法方向、预览取消、视角与缩放、短拖/回拖/Esc、24 像素确认');
@@ -191,6 +228,18 @@ async function verify(browser) {
     assert.equal((await state()).left, 4);
     assert.equal((await state()).node, 'STATION');
     assert.equal(await page.evaluate(() => voyage.route.length), 1);
+    await click('R');
+    await facing(2);
+    await click('compare');
+    await facing(0);
+    assert.deepEqual(await state(), station);
+    await click('go');
+    assert.equal(await page.evaluate(() => motion.turnFraction), 0);
+    await idle();
+    await facing(0);
+    assert.equal((await state()).node, 'BRIDGE');
+    assert.equal((await state()).left, 3);
+    console.log('OK  两种动效模式均预览目标朝向、分岔切换和取消不扣步、确认后不重复翻转');
     assert.deepEqual(errors, []);
     console.log('OK  标准动画期间防连点、无外部请求、无网页及控制台错误');
   } catch (error) {

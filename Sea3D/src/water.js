@@ -80,7 +80,8 @@ function makeOcean(scene, shell, renderer) {
   edges.renderOrder=14;
 
   const surface=new T.Mesh(new T.PlaneGeometry(1,1,128,96),new T.ShaderMaterial({
-    uniforms:{...shared,reflectedMap:{value:target.texture},project:{value:new T.Matrix4()}},
+    uniforms:{...shared,reflectedMap:{value:target.texture},project:{value:new T.Matrix4()},
+      echoCenter:{value:new T.Vector2()},hasEcho:{value:false}},
     vertexShader:`
       uniform float t,ripple;
       varying vec3 w;
@@ -94,6 +95,8 @@ function makeOcean(scene, shell, renderer) {
       uniform sampler2D reflectedMap;
       uniform mat4 project;
       uniform vec3 boat;
+      uniform vec2 echoCenter;
+      uniform bool hasEcho;
       uniform float speed,heading,t,ripple,dusk;
       varying vec3 w;
       ${noise}
@@ -133,6 +136,16 @@ function makeOcean(scene, shell, renderer) {
         foam+=speed*smoothstep(.05,.42,-local.x)*(1.-smoothstep(.04,.21,wake))*(1.-smoothstep(.5,2.8,-local.x));
         color*=.69+.31*smoothstep(.18,.57,radius);
         foam+=.58*smoothstep(.285,.45,n.x+.07*sin(p.y*41.))*(.62+.3*sin(t*.94+p.x*1.68));
+        // 无声时也能从水下白鲸正上方的两圈涟漪找到线索。
+        if(hasEcho){
+          float d=length(p-echoCenter)+.085*n.x;
+          float phase=fract(t*.38+.29);
+          for(int i=0;i<2;i++){
+            float age=fract(phase+.5*float(i));
+            float ring=abs(d-(.16+1.32*age));
+            foam+=(1.-smoothstep(.012,.055,ring))*smoothstep(0.,.15,age)*(1.-smoothstep(.48,1.,age))*.9;
+          }
+        }
         color=mix(color,vec3(.97,1.,.99),min(1.,foam));
         color*=mix(vec3(1.),vec3(.34,.52,.76),dusk);
         gl_FragColor=vec4(color,.915);
@@ -176,7 +189,9 @@ function makeOcean(scene, shell, renderer) {
   scene.add(waterShadow);
   const uniforms=surface.material.uniforms;
   let last=-2;
-  function update(camera,angle,model,seconds,velocity,surge,night,refresh) {
+  function update(camera,angle,model,seconds,velocity,surge,night,refresh,echo) {
+    uniforms.hasEcho.value=!!echo;
+    if(echo)uniforms.echoCenter.value.set(echo.x,echo.z);
     time.value=seconds; boat.value.copy(model.position);
     speed.value=velocity; heading.value=model.rotation.y; ripple.value=surge; dusk.value=night;
     const stretch=9.993/Math.max(Math.abs(Math.cos(angle)),Math.abs(Math.sin(angle)));
