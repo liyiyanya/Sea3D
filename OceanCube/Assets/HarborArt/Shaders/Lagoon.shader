@@ -46,6 +46,16 @@ Shader "OceanCube/Lagoon"
                 float wakes=arcs+foam+smoothstep(.765,.851,n)*1.76;
                 c=lerp(c,gold*1.13,saturate(wakes)*.823);
                 c+=float3(1,.59,.197)*(night+dusk*.71)*exp(-abs(p.x+1.78)*5)*exp(-abs(p.z-2.08)*.743)*(.37+glimmer);
+                // 水面光圈定位目标，颜色与航线和测深卡一致。
+                if (_HarborTarget.w>.5) {
+                    float range=length(uv-_HarborTarget.xz);
+                    float phase=frac(seconds*.77);
+                    float guide=1-smoothstep(.011,.035,abs(range-.36));
+                    float ripple=(1-smoothstep(.004,.034,abs(range-.34-.42*phase)))*(1-phase);
+                    float center=1-smoothstep(.05,.10,range);
+                    c*=1-.32*exp(-range*range*7);
+                    c=lerp(c,guideColor()*1.16,saturate(center+guide+ripple));
+                }
                 return float4(c,.813+.139*foam);
             }
             ENDHLSL

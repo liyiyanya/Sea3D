@@ -1,6 +1,9 @@
 Shader "OceanCube/Porcelain"
 {
-    Properties { _Beluga("Whale", Float) = 0 }
+    Properties {
+        _Beluga("Whale", Float) = 0
+        _BridgeSplit("Drawbridge", Float) = 0
+    }
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" }
@@ -12,9 +15,11 @@ Shader "OceanCube/Porcelain"
             #pragma vertex bend
             #pragma fragment frag
             #include "HarborCommon.hlsl"
-            float _Beluga;
+            float _Beluga, _BridgeSplit;
             Pixel bend(Input i)
             {
+                // 两侧石拱在原模型中已经分开，沿各自的局部 X 轴整体平移。
+                i.vertex.x += sign(i.vertex.x)*_BridgeSplit;
                 if(_Beluga>.5) {
                     float x=i.vertex.x;
                     i.vertex.y+=.113*smoothstep(.03,.93,x)*sin(3.3*seconds-x*2.7);
@@ -49,7 +54,11 @@ Shader "OceanCube/Porcelain"
                 waterLight*=1-.48*night+.29*_Beluga;
                 float3 wet=lerp(waterLight,pool(depth),(.196+.6*depth)*(1-.69*_Beluga));
                 shaded+=_Beluga*.211*night*raw;
-                return float4(lerp(shaded,wet,y),1);
+                float3 c=lerp(shaded,wet,y);
+                float guide=step(1.5,_HarborTarget.w)*(1-smoothstep(.35,.98,length(p.xz-_HarborTarget.xz)));
+                float ring=exp(-19*abs(length(float2(p.x,p.y-.205))-.80))*smoothstep(.02,.24,p.y);
+                c+=guide*ring*guideColor()*(.42+.16*sin(seconds*3));
+                return float4(c,1);
             }
             ENDHLSL
         }

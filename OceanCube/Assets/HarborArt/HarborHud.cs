@@ -38,6 +38,34 @@ public partial class OceanGame
         return enabled && GUI.Button(r,GUIContent.none,GUIStyle.none);
     }
 
+    static readonly Color Caution = new Color(1,.51f,.32f);
+    static readonly Color Seafoam = new Color(.5f,.938f,.77f);
+
+    void BridgeCard(OceanCube.Gameplay.PassageResult sample)
+    {
+        // 显示保守截面和所需尺寸。文字与颜色同时表达风险，提示不改变航行权限。
+        Color accent=sample.CanPass ? Seafoam : Caution;
+        Round(new Rect(32,379,256,170),new Color(.012f,.094f,.158f,.14f),20);
+        Round(new Rect(32,375,256,170),Ink,20);
+        Letter(new Rect(51,388,101,33),"断桥测算",18,Paper,true);
+        Round(new Rect(167,391,101,27),accent,14);
+        Letter(new Rect(167,391,101,27),HarborBridge.Verdict(sample.Blockage),14,Ink,true,true);
+
+        Color caption=new Color(.693f,.814f,.82f);
+        Letter(new Rect(52,429,91,23),"参考截面",13,caption);
+        Letter(new Rect(141,429,67,23),"可用",13,caption,false,true);
+        Letter(new Rect(204,429,67,23),"所需",13,caption,false,true);
+        Round(new Rect(52,457,216,1),new Color(.76f,.91f,.9f,.24f),0);
+        void Row(int y,string name,float available,float need,OceanCube.Gameplay.PassageBlockage flag) {
+            Color mark=(sample.Blockage & flag)!=0 ? Caution : Seafoam;
+            Letter(new Rect(52,y,90,32),name,15,Paper);
+            Letter(new Rect(141,y,67,32),available.ToString("F2"),18,mark,true,true);
+            Letter(new Rect(204,y,67,32),need.ToString("F2"),17,Paper,false,true);
+        }
+        Row(464,"水深",sample.AvailableDepth,HarborBridge.Draft,OceanCube.Gameplay.PassageBlockage.InsufficientDepth);
+        Row(499,"桥下净高",sample.AvailableHeadroom,HarborBridge.AirDraft,OceanCube.Gameplay.PassageBlockage.InsufficientHeadroom);
+    }
+
     void DrawHarbor()
     {
         Matrix4x4 matrix = GUI.matrix;
@@ -51,6 +79,8 @@ public partial class OceanGame
         string cue=home?(saved?"白鲸正在港湾等你。":"灯塔又亮起来了。"):lost?"可以撤销上一步，换条航线再试。":
             won?(s.whale?"居民和白鲸都安全了。":"断桥下传来一声鲸鸣。"):
             choice!=null?choice.cue:s.whale?"闸门开启，白鲸游出了隧道。":s.passenger?"五步内抵达灯塔。留意水下的白鲸。":"先选方向预览航线，再确认出发。五步内送居民到灯塔。";
+        if(HarborBridge.Approaches(choice))
+            cue=choice.from=="GATE" ? "确认后开闸放出白鲸，再沿水面标线驶向断桥。" : "桥洞已露出水面。确认后小船会对准桥心，直行入桥。";
         if(travel>0){title="驶向"+NameOf(s.node)+"…";cue="正在航行";}
         Color tint=Color.Lerp(Ink,Paper,Mathf.SmoothStep(0,1,look.Hour/4));
         Round(new Rect(32,32,42,42),Ink,21);
@@ -77,6 +107,8 @@ public partial class OceanGame
                 Round(new Rect(53+j*width,345,width-4,4),bar,2);
             }
         }
+        if(!home && travel==0 && HarborBridge.Approaches(choice) && look.Reading.HasValue)
+            BridgeCard(look.Reading.Value);
         if(travel==0){
             if(home){
                 if(Command(new Rect(mid-84,bottom,168,49),"再次出航",true,false,true)){home=false;Restore();}

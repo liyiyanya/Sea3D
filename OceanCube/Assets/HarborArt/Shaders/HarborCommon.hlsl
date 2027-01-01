@@ -3,7 +3,12 @@
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
 // xyz 是晴天、黄昏、月夜的混合权重，w 是第一关已确认的航程。
-float4 _HarborSky, _HarborBoat, _HarborRoll;
+float4 _HarborSky, _HarborBoat, _HarborRoll, _HarborTarget;
+float3 guideColor() {
+    if(_HarborTarget.w>2.5) return float3(1,.33,.12);
+    if(_HarborTarget.w>1.5) return float3(.38,1,.76);
+    return float3(1,.765,.273);
+}
 #define night _HarborSky.z
 #define dusk _HarborSky.y
 #define seconds _Time.y

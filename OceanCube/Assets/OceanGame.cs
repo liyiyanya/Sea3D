@@ -5,6 +5,7 @@ public partial class OceanGame : MonoBehaviour
     public SeaView view;
     Voyage voyage;
     Route choice;
+    bool approachingBridge;
     Vector3 ship, from;
     float yaw=23, zoom=1, angle, travel;
     bool home, saved;
@@ -35,6 +36,7 @@ public partial class OceanGame : MonoBehaviour
     {
         choice=null;
         travel=0;
+        approachingBridge=false;
         ship=SeaView.Port(voyage.Current.node);
         angle=-90*voyage.Current.pose;
     }
@@ -42,6 +44,7 @@ public partial class OceanGame : MonoBehaviour
     void Confirm()
     {
         if(!voyage.Sail(choice)) return;
+        approachingBridge=look && HarborBridge.Approaches(choice);
         choice=null;
         from=ship;
         travel=1;
@@ -64,11 +67,15 @@ public partial class OceanGame : MonoBehaviour
         float target=-90*(choice==null?s.pose:choice.nextPose);
         angle=Mathf.MoveTowardsAngle(angle,target,Time.deltaTime*210);
         if(travel>0 && Mathf.Abs(Mathf.DeltaAngle(angle,target))<.01f){
-            travel=Mathf.Max(0,travel-Time.deltaTime*1.5f);
-            ship=Vector3.Lerp(from,SeaView.Port(s.node),Mathf.SmoothStep(0,1,1-travel));
+            travel=Mathf.Max(0,travel-Time.deltaTime*(approachingBridge ? .82f : 1.5f));
+            float progress=Mathf.SmoothStep(0,1,1-travel);
+            Vector3 targetPort=SeaView.Port(s.node);
+            ship=approachingBridge ? HarborBridge.Approach(from,targetPort,progress)
+                                  : Vector3.Lerp(from,targetPort,progress);
         }
         view.Frame(angle,ship,s.passenger,s.whale,home,saved,choice);
-        if (look) look.Synchronize(view, voyage.moveBudget - s.left, home, s.whale || (home && saved), travel > 0);
+        if (look) look.Synchronize(view, voyage.moveBudget - s.left, home,
+            s.whale || (home && saved), travel > 0, choice, approachingBridge && travel>0);
     }
 
     void OnGUI()

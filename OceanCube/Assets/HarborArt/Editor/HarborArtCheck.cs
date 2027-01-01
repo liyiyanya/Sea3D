@@ -30,6 +30,8 @@ public static class HarborArtCheck
     {
         SeaSetup.Verify();
         EditorSceneManager.OpenScene(HarborArtSetup.ScenePath);
+        OceanCube.Gameplay.Editor.PassageClearanceTests.Verify();
+        HarborBridgeCheck.Verify(Object.FindObjectOfType<HarborLook>());
         SessionState.SetBool(Flag,true);
         Listen();
         EditorApplication.EnterPlaymode();
@@ -75,7 +77,7 @@ public static class HarborArtCheck
         frame=Time.frameCount;
         if(Time.time<next) return;
         try {
-            Require(!failed && Time.time<55,"错误或超时");
+            Require(!failed && Time.time<85,"错误或超时");
             var game=Object.FindObjectOfType<OceanGame>();
             var look=game.GetComponent<HarborLook>();
             var view=game.view;
@@ -99,30 +101,58 @@ public static class HarborArtCheck
             // MoveTowards 会精确抵达目标，再校验整点，避免在过渡的倒数一帧做断言。
             if((float)type.GetField("travel",Hidden).GetValue(game)>0 || look.Hour!=hour) return;
             void Snap(string file)=>Shot(view.lens,file);
+            // 预览只移动机关。采样不应提前消耗步数、救出白鲸或改变灯光。
+            void PreviewCheck(string node, int left, bool measured) {
+                Require(state.node==node && state.left==left && look.Hour==5-left,"预览改变回合");
+                Require((view.ship.position-SeaView.Port(node)-Vector3.up*.1f).sqrMagnitude<1e-5f,"预览移动船只");
+                Require(!state.gate && !state.whale && look.Reading.HasValue==measured,"预览影响机关或测量");
+                if(measured){
+                    var sample=look.Reading.Value;
+                    Require(sample.CanPass && view.trail.enabled && view.trail.positionCount==33,"缺少路线");
+                    Require(Mathf.Abs(sample.AvailableHeadroom-HarborBridge.Top)<.001f,"净高错误");
+                    Require(Mathf.Abs(view.trail.GetPosition(29).x)<.001f,"航线偏离中线");
+                }
+            }
             next=Time.time+.64f;
             switch(stage++){
                 case 0: Require(state.left==5,"开局"); Snap("Day"); choice.SetValue(game,voyage.Preview("R")); break;
                 case 1: Require(look.Hour==0 && !voyage.CanUndo,"预览耗步"); Snap("Preview"); choice.SetValue(game,null); break;
                 case 2: Sail("R"); break;
-                case 3: Require(state.passenger,"乘客"); Sail("R"); break;
-                case 4: Snap("Bay"); Sail("R"); break;
-                case 5: Require(state.node=="GATE" && look.Hour==3,"落日"); Snap("Dusk"); Sail("R"); break;
-                case 6: Require(state.whale && state.gate,"放鲸"); voyage.Undo(); Call("Restore"); break;
-                case 7: Require(!state.whale && !state.gate && look.Hour==3,"撤销"); Sail("R"); break;
-                case 8: Sail("L"); break;
-                case 9: Require(state.outcome=="won" && state.whale && look.Hour==5,"月夜"); Snap("Night"); break;
-                case 10:
+                case 3: Require(state.passenger,"乘客"); choice.SetValue(game,voyage.Preview("L")); break;
+                case 4: PreviewCheck("STATION",4,true); Snap("BridgeFromStation"); choice.SetValue(game,voyage.Preview("R")); break;
+                case 5: PreviewCheck("STATION",4,false); choice.SetValue(game,null); break;
+                case 6: PreviewCheck("STATION",4,false); Require(!view.trail.enabled,"取消后航线仍在"); Sail("R"); break;
+                case 7: Snap("Bay"); Sail("R"); break;
+                case 8: Require(state.node=="GATE" && look.Hour==3,"落日"); Snap("Dusk"); choice.SetValue(game,voyage.Preview("R")); break;
+                case 9: PreviewCheck("GATE",2,true); Snap("BridgeFromGate"); choice.SetValue(game,null); break;
+                case 10: PreviewCheck("GATE",2,false); choice.SetValue(game,voyage.Preview("R")); break;
+                case 11: PreviewCheck("GATE",2,true); Sail("R"); break;
+                case 12:
+                    Require(state.whale && state.gate && !look.Reading.HasValue,"放鲸");
+                    voyage.Undo(); Call("Restore"); break;
+                case 13: PreviewCheck("GATE",2,false); Sail("R"); break;
+                case 14: Sail("L"); break;
+                case 15: Require(state.outcome=="won" && state.whale && look.Hour==5,"月夜"); Snap("Night"); break;
+                case 16:
                     // 模拟回港表现，不调用写盘方法。
                     type.GetField("saved",Hidden).SetValue(game,true);
                     type.GetField("home",Hidden).SetValue(game,true);
                     voyage.Reset(); Call("Restore"); break;
-                case 11:
+                case 17:
                     Require(home && look.Hour==5 && view.whale.gameObject.activeSelf,"回港");
                     type.GetField("home",Hidden).SetValue(game,false);
                     Call("Restore"); break;
-                case 12:
+                case 18:
                     Require(!home && look.Hour==0 && state.left==5,$"再次出航 home={home}, hour={look.Hour}, left={state.left}");
                     Debug.Log($"ART_RESTART home={home}, hour={look.Hour}, left={state.left}");
+                    Sail("R"); break;
+                case 19: Sail("L"); break;
+                case 20:
+                    Require(state.node=="BRIDGE" && !state.whale && !look.Reading.HasValue,"进桥");
+                    Snap("UnderBridge"); Sail("L"); break;
+                case 21:
+                    Require(state.outcome=="won" && state.left==2 && !state.whale,"普通送达");
+                    Debug.Log("A03_OK E02/E06 preview, cancel, switch, undo, RLL, RRRRL");
                     Done(!failed); break;
             }
         } catch(Exception ex) { Debug.LogException(ex); Done(false); }
