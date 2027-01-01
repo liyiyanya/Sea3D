@@ -31,6 +31,7 @@ public static class HarborArtCheck
         SeaSetup.Verify();
         EditorSceneManager.OpenScene(HarborArtSetup.ScenePath);
         OceanCube.Gameplay.Editor.PassageClearanceTests.Verify();
+        HarborCompassCheck.Verify();
         HarborBridgeCheck.Verify(Object.FindObjectOfType<HarborLook>());
         SessionState.SetBool(Flag,true);
         Listen();
@@ -96,8 +97,8 @@ public static class HarborArtCheck
             var state=voyage.Current;
             bool home=(bool)type.GetField("home",Hidden).GetValue(game);
             float hour=home ? 5f : voyage.moveBudget-state.left;
-            Require(Mathf.Abs(look.surface.localScale.x-2*view.water.sharedMesh.vertices[1].x)<.001f,
-                "海面超出截面");
+            Require(look.surface.localScale.x>=6*Mathf.Sqrt(3) &&
+                Mathf.Abs(look.surface.position.y)<.0001f,"水平截面不足");
             // MoveTowards 会精确抵达目标，再校验整点，避免在过渡的倒数一帧做断言。
             if((float)type.GetField("travel",Hidden).GetValue(game)>0 || look.Hour!=hour) return;
             void Snap(string file)=>Shot(view.lens,file);
@@ -112,6 +113,13 @@ public static class HarborArtCheck
                     Require(Mathf.Abs(sample.AvailableHeadroom-HarborBridge.Top)<.001f,"净高错误");
                     Require(Mathf.Abs(view.trail.GetPosition(29).x)<.001f,"航线偏离中线");
                 }
+            }
+            // 将鼠标与不同的触点编号送入游戏实际使用的手势处理方法。
+            Vector2 center=view.lens.WorldToScreenPoint(Vector3.zero);
+            bool Begin(int id,Vector2 pos)=>(bool)type.GetMethod("BeginSwipe",Hidden).Invoke(game,new object[]{id,pos});
+            void Drag(int id,Vector2 delta,bool end=false){
+                float distance=(float)type.GetProperty("CommitDistance",Hidden).GetValue(game);
+                type.GetMethod("MoveSwipe",Hidden).Invoke(game,new object[]{id,center+delta*distance,end});
             }
             next=Time.time+.64f;
             switch(stage++){
@@ -153,6 +161,44 @@ public static class HarborArtCheck
                 case 21:
                     Require(state.outcome=="won" && state.left==2 && !state.whale,"普通送达");
                     Debug.Log("A03_OK E02/E06 preview, cancel, switch, undo, RLL, RRRRL");
+                    voyage.Reset(); Call("Restore"); break;
+                case 22:
+                    Require(!Begin(-1,Vector2.one),"背景误触");
+                    Require(Begin(-1,center),"方块拾取");
+                    Drag(-1,.65f*Vector2.up,true);
+                    Require(!voyage.CanUndo && choice.GetValue(game)==null,"短滑耗步");
+                    Require(Begin(-1,center),"再次拾取");
+                    Drag(-1,Vector2.left*1.2f);
+                    Require(choice.GetValue(game)==voyage.Preview("L"),"左滑未预览");
+                    Drag(-1,Vector2.zero,true);
+                    Require(!voyage.CanUndo && choice.GetValue(game)==null,"滑回起点未取消");
+                    Require(Begin(4,center),"触摸拾取");
+                    Drag(4,Vector2.right*1.4f);
+                    Drag(9,Vector2.right*1.4f,true);
+                    Require(!voyage.CanUndo && choice.GetValue(game)==voyage.Preview("R"),"其他触点抢占");
+                    Call("CancelGesture");
+                    Drag(4,Vector2.right*1.4f,true);
+                    Require(!voyage.CanUndo && Begin(-1,center),"取消后误提交");
+                    Drag(-1,1.4f*Vector2.up,true);
+                    Drag(-1,1.4f*Vector2.up,true);
+                    Require(!Begin(7,center),"航行中仍可操作");
+                    break;
+                case 23:
+                    Require(state.node=="STATION" && state.left==4 && state.passenger,"上滑接人");
+                    Require(Begin(7,center),"触摸车站");
+                    Drag(7,Vector2.left*1.4f,true);
+                    Require(voyage.Current.left==4 && Begin(8,center),"不通误扣步");
+                    Drag(8,Vector2.up*1.4f);
+                    Require(choice.GetValue(game)==voyage.Preview("U"),"触摸预览");
+                    Drag(8,Vector2.down*1.4f,true);
+                    break;
+                case 24:
+                    Require(state.node=="BRIDGE" && state.left==3 && Begin(10,center),"改向入桥");
+                    Drag(10,new Vector2(-1,1),true);
+                    break;
+                case 25:
+                    Require(state.outcome=="won" && state.left==2,"左上滑抵达灯塔");
+                    Debug.Log("GESTURE_OK background, short, cancel, pointer ID, blocked, single commit, U D UL");
                     Done(!failed); break;
             }
         } catch(Exception ex) { Debug.LogException(ex); Done(false); }

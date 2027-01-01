@@ -23,7 +23,7 @@ public sealed class HarborLook : MonoBehaviour
     {
         if(!Application.isPlaying) {
             Shader.SetGlobalVector("_HarborSky",new Vector4(1,0,0,0));
-            Shader.SetGlobalVector("_HarborRoll",new Vector4(1,0,3,0));
+            Shader.SetGlobalMatrix("_HarborInverse",Matrix4x4.identity);
             Shader.SetGlobalVector("_HarborBoat",SeaView.Port("PORT"));
         }
     }
@@ -36,15 +36,16 @@ public sealed class HarborLook : MonoBehaviour
         float night = Mathf.SmoothStep(0, 1, (Hour-3f)/2f);
         Shader.SetGlobalVector("_HarborSky", new Vector4(day, 1-day-night, night, Hour));
 
-        // 与 SeaView 使用相同的水平截面。在 45° 时宽度达到对角线长度。
-        Vector3 axis = scene.shell.right;
-        float half = 3 / Mathf.Max(Mathf.Abs(axis.x), Mathf.Abs(axis.y));
-        surface.localScale = new Vector3(half*2, 6, 1);
-        Shader.SetGlobalVector("_HarborRoll", new Vector4(axis.x,axis.y,half,0));
+        // 边长 6 的体对角线约 10.392。水平面足够大，边界由六个玻璃面裁剪。
+        Quaternion turn=scene.shell.rotation;
+        surface.localScale=new Vector3(10.5f,10.5f,1);
+        Shader.SetGlobalMatrix("_HarborInverse", Matrix4x4.Rotate(Quaternion.Inverse(turn)));
         Shader.SetGlobalVector("_HarborBoat", scene.ship.position);
 
-        HarborBridge.Motion(scene.shell.eulerAngles.z,out float split,out float drop,out float twist);
-        bridge.SetPositionAndRotation(Vector3.down*drop, Quaternion.Euler(0,0,twist));
+        float degrees=Quaternion.Angle(Quaternion.identity,turn);
+        HarborBridge.Motion(degrees,out float split,out float drop,out float twist);
+        var orientation=Quaternion.Slerp(Quaternion.identity,turn,degrees<.01f ? 0 : Mathf.Abs(twist)/degrees);
+        bridge.SetPositionAndRotation(Vector3.down*drop,orientation);
         if(!masonry){
             masonry=bridge.GetComponent<MeshRenderer>();
             bridgePaint=new MaterialPropertyBlock();
@@ -80,14 +81,26 @@ public sealed class HarborLook : MonoBehaviour
         beluga.localRotation = Quaternion.Euler(0, 6*Mathf.Cos(t*.77f), -5+3*Mathf.Sin(t*1.3f));
 
         var camera = scene.lens;
-        float aspect = camera.aspect;
-        float zoom = camera.orthographicSize/6.5f; // 本帧原镜头的缩放
-        float turn = Mathf.Abs(Mathf.Sin(scene.shell.eulerAngles.z * Mathf.Deg2Rad * 2));
-        camera.orthographicSize = zoom * Mathf.Max(5.31f+.84f*turn, 6.46f/aspect);
-        var lens = camera.transform;
-        lens.rotation = Quaternion.Euler(17.5f, lens.eulerAngles.y-6*night, 0);
-        lens.position = -lens.forward*18 - lens.up*camera.orthographicSize*.074f
-            -lens.right*Mathf.Clamp(.32f+(1.58f-aspect)*.14f,.275f,.44f)*camera.orthographicSize;
+        Rect screen=Screen.safeArea;
+        if(screen.width>0 && screen.height>0) camera.pixelRect=screen;
+        float aspect=camera.aspect;
+        float zoom=camera.orthographicSize/6.5f;
+        var lens=camera.transform;
+        lens.rotation=Quaternion.Euler(17.5f,lens.eulerAngles.y-6*night,0);
+        // 由各轴在屏幕上的投影求外接框，侧翻和角翻时都把八个顶点留在画面内。
+        float Extent(Vector3 axis){
+            Vector3 v=Quaternion.Inverse(turn)*axis;
+            return 3*(Mathf.Abs(v.x)+Mathf.Abs(v.y)+Mathf.Abs(v.z));
+        }
+        bool narrow=aspect<1.06f;
+        float horizontal=Extent(lens.right);
+        float vertical=Extent(lens.up);
+        float size=narrow ? Mathf.Max(vertical/.56f,horizontal/(aspect*.89f)) :
+            Mathf.Max(5.31f,Mathf.Max(vertical/.79f,horizontal/(aspect*.68f)));
+        camera.orthographicSize=zoom*size;
+        float shift=narrow ? 0 : Mathf.Clamp(.32f+(1.58f-aspect)*.14f,.275f,.44f);
+        lens.position=-lens.forward*18 -lens.up*camera.orthographicSize*(narrow ? -.022f : .074f)
+            -lens.right*shift*camera.orthographicSize;
         foreach (var glow in glows) glow.rotation = lens.rotation;
     }
 

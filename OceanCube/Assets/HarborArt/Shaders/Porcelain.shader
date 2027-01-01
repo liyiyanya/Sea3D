@@ -29,8 +29,7 @@ Shader "OceanCube/Porcelain"
             float4 frag(Pixel i):SV_Target
             {
                 float3 p=i.pos, n=normalize(i.normal);
-                float2 extent=abs(inBox(p.xy));
-                clip(3.001-max(extent.x,extent.y));
+                clip(harborMargins(p)+.001);
                 float3 v=GetWorldSpaceNormalizeViewDir(p);
                 float3 sun=normalize(float3(-.58-.36*dusk,1-.69*dusk,-.44+.69*dusk));
                 float3 raw=i.color.rgb;

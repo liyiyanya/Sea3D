@@ -27,8 +27,9 @@ public partial class OceanGame : MonoBehaviour
     {
         voyage=new Voyage(Resources.Load<TextAsset>("level01").text);
         saved=PlayerPrefs.GetInt(WhaleKey)==1;
-        font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei","SimHei","Arial"},24);
+        font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei","SimHei","PingFang SC","Noto Sans CJK SC","Noto Sans SC","Droid Sans Fallback","Arial"},24);
         look = GetComponent<HarborLook>();
+        if(look) HarborCompass.Extend(voyage);
         Restore();
     }
 
@@ -38,7 +39,8 @@ public partial class OceanGame : MonoBehaviour
         travel=0;
         approachingBridge=false;
         ship=SeaView.Port(voyage.Current.node);
-        angle=-90*voyage.Current.pose;
+        if(look) ResetGesture();
+        else angle=-90*voyage.Current.pose;
     }
 
     void Confirm()
@@ -52,6 +54,7 @@ public partial class OceanGame : MonoBehaviour
 
     void Update()
     {
+        if(look){ UpdateHarbor(); return; }
         var s=voyage.Current;
         if(Input.GetMouseButton(1)) yaw+=Input.GetAxis("Mouse X")*3;
         zoom=Mathf.Clamp(zoom-Input.mouseScrollDelta.y*.06f,.72f,1.4f);
@@ -66,16 +69,18 @@ public partial class OceanGame : MonoBehaviour
         s=voyage.Current;
         float target=-90*(choice==null?s.pose:choice.nextPose);
         angle=Mathf.MoveTowardsAngle(angle,target,Time.deltaTime*210);
-        if(travel>0 && Mathf.Abs(Mathf.DeltaAngle(angle,target))<.01f){
-            travel=Mathf.Max(0,travel-Time.deltaTime*(approachingBridge ? .82f : 1.5f));
-            float progress=Mathf.SmoothStep(0,1,1-travel);
-            Vector3 targetPort=SeaView.Port(s.node);
-            ship=approachingBridge ? HarborBridge.Approach(from,targetPort,progress)
-                                  : Vector3.Lerp(from,targetPort,progress);
-        }
+        if(Mathf.Abs(Mathf.DeltaAngle(angle,target))<.01f) AdvanceShip(s);
         view.Frame(angle,ship,s.passenger,s.whale,home,saved,choice);
-        if (look) look.Synchronize(view, voyage.moveBudget - s.left, home,
-            s.whale || (home && saved), travel > 0, choice, approachingBridge && travel>0);
+    }
+
+    void AdvanceShip(Turn s)
+    {
+        if(travel<=0) return;
+        travel=Mathf.Max(0,travel-Time.deltaTime*(approachingBridge ? .82f : 1.5f));
+        float progress=Mathf.SmoothStep(0,1,1-travel);
+        Vector3 targetPort=SeaView.Port(s.node);
+        ship=approachingBridge ? HarborBridge.Approach(from,targetPort,progress)
+                              : Vector3.Lerp(from,targetPort,progress);
     }
 
     void OnGUI()

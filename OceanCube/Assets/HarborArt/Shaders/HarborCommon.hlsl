@@ -3,7 +3,8 @@
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
 // xyz 是晴天、黄昏、月夜的混合权重，w 是第一关已确认的航程。
-float4 _HarborSky, _HarborBoat, _HarborRoll, _HarborTarget;
+float4 _HarborSky, _HarborBoat, _HarborTarget;
+float4x4 _HarborInverse;
 float3 guideColor() {
     if(_HarborTarget.w>2.5) return float3(1,.33,.12);
     if(_HarborTarget.w>1.5) return float3(.38,1,.76);
@@ -26,8 +27,9 @@ float mist(float2 p) {
     return lerp(lerp(hash21(i),hash21(i+float2(1,0)),f.x),
                 lerp(hash21(i+float2(0,1)),hash21(i+1),f.x),f.y);
 }
-float2 inBox(float2 xy) {
-    return float2(dot(xy,_HarborRoll.xy),dot(xy,float2(-_HarborRoll.y,_HarborRoll.x)));
+// 方块中心在世界原点。三个分量分别为到各对玻璃内壁的有符号距离，内部为正。
+float3 harborMargins(float3 world) {
+    return 3.0 - abs(mul((float3x3)_HarborInverse, world));
 }
 float sunLace(float2 uv) {
     float t = seconds*.53;

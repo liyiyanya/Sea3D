@@ -16,6 +16,13 @@ Shader "OceanCube/Lagoon"
             float4 frag(Pixel i):SV_Target
             {
                 float3 p=i.pos;
+                // 水面保持世界水平。六个面与水平面的交线可围成四边形或六边形。
+                float3 margins=harborMargins(p);
+                clip(margins);
+                // 将墙面法向距离换算成沿水面的距离，斜转时浪边宽度保持不变。
+                float3 up=mul((float3x3)_HarborInverse,float3(0,1,0));
+                float3 dist=margins*rsqrt(max(1.0-up*up,1e-6));
+                float span=min(dist.x,min(dist.y,dist.z));
                 float2 uv=p.xz;
                 float t=seconds*.61;
                 float2 d=uv-_HarborBoat.xz;
@@ -24,7 +31,6 @@ Shader "OceanCube/Lagoon"
                 float n=mist(q+float2(t,-t*.72))*.657+mist(q*2.34-t*.91)*.343;
                 float glimmer=smoothstep(.627,.87,n);
                 float energy=sunLace(uv*.816);
-                float span=min(3-abs(uv.y),_HarborRoll.z-abs(uv.x));
                 float3 lit=palette(float3(.185,.893,.866),float3(.422,.667,.738),float3(.087,.529,.627));
                 float3 ink=pool(.65);
                 float3 c=lerp(ink,lit,saturate(.433+.393*n+.061*p.z));

@@ -2,9 +2,11 @@
 
 翻转一座装在玻璃方块里的海港。你有五步，去车站接上居民，再把他们送到灯塔。船会自己沿水路航行，你要做的是决定哪一面朝上。
 
+**八向滑动试玩**　打开 `OceanCube/Assets/HarborArt/HarborArt.unity`，按住方块滑动，松手出发。[操作示例和游戏截图](ArtSource/README.md)
+
 **双人开发中**　[查看 V0.3 分工和验收路线](HANDOFF.md) · 玩法组继续 G02 断桥对照。美术分支已提供 [A03 进桥预览和试玩说明](https://github.com/liyiyanya/Sea3D/blob/art/harbor-v03/ArtSource/README.md)。
 
-**当前开发工程**　[团结引擎 1.11.4 · 打开与协作说明](OceanCube/README.md)。使用 Hub 打开 OceanCube，加载 Assets/Harbor.unity。以下内容介绍保留的网页参考版。
+**当前开发工程**　[团结引擎 1.11.4 · 打开与协作说明](OceanCube/README.md)。复测基础场景时用 Hub 打开 OceanCube，加载 Assets/Harbor.unity。以下内容介绍保留的网页参考版。
 
 **网页试玩**　打开 [一立方海3D.html](Sea3D/一立方海3D.html)，用文件页右上角的 **Download raw file** 下载到电脑，再用 Edge 或 Chrome 打开。也可以从仓库下载全部文件后，双击 `Sea3D/一立方海3D.html`。支持离线游玩，无需安装开发工具。
 
