@@ -1,0 +1,13 @@
+*.rar
+*.zip
+*.7z
+*.log
+node_modules/
+playwright-report/
+test-results/
+.env
+.env.*
+.DS_Store
+Thumbs.db
+desktop.ini
+/Sea3D/试玩画面.png

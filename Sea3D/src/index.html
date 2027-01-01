@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>一立方海 · 失落的灯塔</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true">
+<defs>
+  <g id="resetIcon"><path d="M4 4v6h6M4 10a8.1 8.1 0 1 1 1.5 7"/></g>
+  <g id="undoIcon"><path d="m8 4-6 6 6 6m-5-6h9q9 0 9 9"/></g>
+  <g id="helpIcon"><circle cx="12" cy="12" r="9.3"/><path d="M9.2 9a2.86 2.86 0 1 1 4.8 2.1c-1.3.9-2 1.5-2 2.8M12 17v.15"/></g>
+  <g id="audioIcon"><path d="M3 9v6h4l5 4V5L7 9H3zm13-1c2 2 2 6 0 8m3-11q6 7 0 14"/></g>
+  <g id="muteIcon"><path d="M3 9v6h4l5 4V5L7 9H3zm13 0 6 6m-6 0 6-6"/></g>
+  <g id="cameraIcon"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/><circle cx="12" cy="12" r="4.3"/></g>
+  <g id="turnIcon"><path d="m9 3-6 6 6 6M3 9h9a8 8 0 0 1 8 8v3"/></g>
+  <g id="pinIcon"><path d="M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></g>
+  <g id="cross"><path d="m6 6 12 12M6 18 18 6"/></g>
+  <g id="boatIcon"><path d="M2 13h20l-4 5H6zM9 12V4h4v4h4v5M4 21q2-2 4-1t4 0q2-1 4 0t4 0"/></g>
+  <g id="mouseIcon"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 2v8H5m7 0h7"/></g>
+  <g id="wave"><path d="M0 6q5 4 10 0t10 0 10 0 10 0"/></g>
+</defs>
+</svg>
+<div id="landscape" aria-hidden="true">
+  <svg viewBox="0 0 1600 450" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="haze" x2="0" y2="1">
+      <stop stop-color="#7ca4b2" stop-opacity=".42"/><stop offset="1" stop-color="#b7d5dc" stop-opacity=".025"/></linearGradient>
+      <filter id="blur"><feGaussianBlur stdDeviation="2.3"/></filter>
+    </defs>
+    <path fill="url(#haze)" filter="url(#blur)" d="M-50 65Q56 131 106 152t42 9l59 22 65-1 110 40 195 19 207 12 244-28 91-21 80-18 60-36 38 5 97-47 68-11L1479 58 1510 50 1570 20 1680 0V295H-50Z"/>
+    <path fill="url(#haze)" d="M-50 100l91-3 58 44 73 23 30 25 53 17 49 24 75 7 90 20h631l164-18 57-29 111-19 55-24 36-26 70-12 64-46v250H-50Z"/>
+    <path fill="url(#haze)" d="M1204 294l99-30 150-18 67-30 117-31v164h-433Z M-3 236l144 11 115 32 185 28H-4Z"/>
+  </svg>
+  <svg class="birds" viewBox="0 0 164 69" fill="none">
+    <path d="M4 32q17-3 22 6Q32 25 50 26M63 12q9-3 14 3Q82 7 92 8M104 52q10-3 15 4 6-10 18-9"/>
+  </svg>
+</div>
+<div id="stage" aria-hidden="true"></div>
+<canvas id="sea" aria-label="立体玻璃海港，左键横拖翻转，右键拖动观察，滚轮缩放"></canvas>
+<div class="pin" id="stationPin" hidden>车站</div>
+<div class="pin" id="lightPin" hidden>灯塔</div>
+<div class="pin" id="nextPin" hidden><span id="nextName"></span></div>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 50 54" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true">
+      <path d="M25 2 47 14.5V39L25 52 3 39V14.5Z M3 14.5 25 27l22-12.5M25 27v25"/>
+      <path fill="#157a7b" stroke="none" d="M3 26Q9 24 14 30T25 35V51L3 38Z"/>
+      <path fill="#214757" stroke="none" d="M47 23Q42 32 34 31L25 35V51L47 39Z"/>
+      <circle cx="25" cy="15" r="5.4" stroke="none" fill="#ee7941"/>
+    </svg>
+    一立方海
+  </div>
+  <nav>
+    <button id="sound" class="round" title="开启音效" aria-label="开启音效" aria-pressed="false"><svg><use href="#muteIcon"/></svg></button>
+    <button id="center" class="round" title="视角复位" aria-label="视角复位"><svg><use href="#cameraIcon"/></svg></button>
+    <button id="help" class="round" title="玩法说明" aria-label="玩法说明"><svg><use href="#helpIcon"/></svg></button>
+  </nav>
+</header>
+<section class="mission">
+  <div class="chapter">第 01 关 <i></i></div>
+  <h1>失落的灯塔</h1>
+  <p id="task">5 步内，把车站的居民送到灯塔。</p>
+  <div id="counter"><div class="stepText"><span>剩余步数</span> <b id="left">5</b></div><div id="steps"></div></div>
+</section>
+<aside aria-live="polite" aria-atomic="true">
+  <h2><svg><use href="#pinIcon"/></svg><span id="place">起点码头</span></h2>
+  <p id="story"></p>
+  <div id="passengers" hidden><svg><use href="#boatIcon"/></svg><span id="onboard"></span></div>
+</aside>
+<section class="controls" aria-label="翻转方向">
+  <div id="directions">
+    <button id="L"><svg><use href="#turnIcon"/></svg><span>左转<small id="Lto"></small></span></button>
+    <button id="R"><svg><use href="#turnIcon"/></svg><span>右转<small id="Rto"></small></span></button>
+  </div>
+  <div id="decision" hidden>
+    <button id="cancel" title="取消预览"><svg><use href="#cross"/></svg>取消</button>
+    <button id="go"><svg><use href="#boatIcon"/></svg><span id="confirm"></span></button>
+  </div>
+  <div id="during" hidden><svg><use href="#boatIcon"/></svg><span></span></div>
+</section>
+<div id="tools">
+  <button id="undo" disabled><svg><use href="#undoIcon"/></svg>撤销</button>
+  <button id="reset"><svg><use href="#resetIcon"/></svg>重来</button>
+</div>
+<div id="hint"><svg><use href="#mouseIcon"/></svg><span>右键观察　·　滚轮缩放</span></div>
+<div id="message" role="status" hidden></div>
+<div id="loading">正在展开海港…</div>
+<dialog id="guide">
+ <form method="dialog"><h2>航行指南</h2><button aria-label="关闭"><svg><use href="#cross"/></svg></button></form>
+ <p>你转动的是玻璃方块。海面保持水平，橙色小船会沿接通的水道自动前往下一站。</p>
+ <h3>观察与翻转</h3>
+ <p>右键拖动观察，滚轮缩放，点右上方取景框复位。手机上可用双指拖动或捏合。</p>
+ <p>点「左转」或「右转」预览，确认后转动 90°。也可以在方块上横拖至少 24 像素，松手就出发。拖回原点或按 Esc 取消。不通的方向不扣步。</p>
+ <h3>接人和回港</h3>
+ <p>在车站自动接人。第 5 步送达仍算成功。胜利后点「确认回港」才会保存。回港后不能再撤销。</p>
+ <p id="memory"></p>
+ <footer>← → 预览　 Enter 确认航行　 Esc 取消　 Z 撤销<br>本机浏览器单独保存 3D 版港湾记录。</footer>
+</dialog>
+<script>/*THREE*/</script>
+<script>/*GAME*/</script>
+</body></html>

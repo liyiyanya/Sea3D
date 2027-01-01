@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.webp binary
+*.rar binary
+*.zip binary
+Sea3D/一立方海3D.html linguist-generated=true
+Sea3D/vendor/** linguist-vendored=true
