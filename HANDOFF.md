@@ -4,9 +4,11 @@
 
 | 谁 | 分支与进度 | 本轮交付 |
 | --- | --- | --- |
-| 发起人和 Codex · 美术 | [art/harbor-v03](https://github.com/liyiyanya/Sea3D/tree/art/harbor-v03) · A01 方向已定，A02 制作中 | Blender 模型、玻璃与海水表现、灯光、镜头、操作界面、独立美术场景 |
+| 发起人和 Codex · 美术 | [art/harbor-v03](https://github.com/liyiyanya/Sea3D/tree/art/harbor-v03) · A02 已提交，待两机试玩 | Blender 模型、玻璃与海水表现、灯光、镜头、操作界面、独立美术场景 |
 | 伙伴和 Codex · 玩法 | [gameplay/passage-v03](https://github.com/liyiyanya/Sea3D/tree/gameplay/passage-v03) · G01 待开始 | 先在另一台电脑复测首关，再实现可独立测试的航道净空判断 |
 | 两人一起 | 合并前各跑一次对应验收 | 检查两种胜利、失败撤销和重开存档，再决定是否让净空判断影响正式路线 |
+
+**美术进度**　[晴昼、落日和月夜实机截图与试玩说明](https://github.com/liyiyanya/Sea3D/blob/art/harbor-v03/ArtSource/README.md) · [c94e482](https://github.com/liyiyanya/Sea3D/commit/c94e48203c0a876888f8a90f9ac4086c0bcea9cb)。Windows 上原场景与美术场景的播放测试已通过。真实回港存档与界面交互待两机手动核对。玩法组继续在自己的分支做 G01，无需切换美术分支。之后先发 PR，附测试结果，双方确认后再合并。
 
 ## 伙伴的第一件事 · G01
 
