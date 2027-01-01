@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class OceanGame : MonoBehaviour
+public partial class OceanGame : MonoBehaviour
 {
     public SeaView view;
     Voyage voyage;
@@ -27,6 +27,7 @@ public class OceanGame : MonoBehaviour
         voyage=new Voyage(Resources.Load<TextAsset>("level01").text);
         saved=PlayerPrefs.GetInt(WhaleKey)==1;
         font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei","SimHei","Arial"},24);
+        look = GetComponent<HarborLook>();
         Restore();
     }
 
@@ -67,11 +68,13 @@ public class OceanGame : MonoBehaviour
             ship=Vector3.Lerp(from,SeaView.Port(s.node),Mathf.SmoothStep(0,1,1-travel));
         }
         view.Frame(angle,ship,s.passenger,s.whale,home,saved,choice);
+        if (look) look.Synchronize(view, voyage.moveBudget - s.left, home, s.whale || (home && saved), travel > 0);
     }
 
     void OnGUI()
     {
         if(voyage==null) return;
+        if(look) { DrawHarbor(); return; }
         var s=voyage.Current;
         var label=new GUIStyle(GUI.skin.label){font=font,fontSize=20,wordWrap=true};
         label.normal.textColor=new Color(.04f,.22f,.27f);
@@ -105,16 +108,18 @@ public class OceanGame : MonoBehaviour
             if(choice!=null && GUI.Button(new Rect(mid-72,bottom-50,144,40),"取消预览",button)) choice=null;
             GUI.enabled=true;
         }
-        if(s.outcome=="won" && Click(-72,"确认回港")){
-            saved|=s.whale;
-            PlayerPrefs.SetInt(WhaleKey,saved?1:0);
-            PlayerPrefs.SetInt("OceanCube.L01.Resident",1);
-            PlayerPrefs.Save();
-            home=true;voyage.Reset();Restore();
-        }
+        if(s.outcome=="won" && Click(-72,"确认回港")) ReturnHome();
         GUI.enabled=voyage.CanUndo;
         if(GUI.Button(new Rect(30,bottom,96,46),"撤销",button)){voyage.Undo();Restore();}
         GUI.enabled=true;
         if(GUI.Button(new Rect(138,bottom,96,46),"重来",button)){voyage.Reset();Restore();}
+    }
+    void ReturnHome()
+    {
+        saved|=voyage.Current.whale;
+        PlayerPrefs.SetInt(WhaleKey,saved?1:0);
+        PlayerPrefs.SetInt("OceanCube.L01.Resident",1);
+        PlayerPrefs.Save();
+        home=true;voyage.Reset();Restore();
     }
 }
