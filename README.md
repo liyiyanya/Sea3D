@@ -4,7 +4,7 @@
 
 **双人开发中**　G02、G03 已合入主线。[查看分工和验收路线](HANDOFF.md)
 
-**A04 水位试航**　在 `art/harbor-v03` 分支打开 `OceanCube/Assets/HarborArt/HarborArt.unity`，滑动方块，松手出发。停稳后可以切换水位，观察船能否通过断桥。[操作示例和游戏截图](https://github.com/liyiyanya/Sea3D/blob/art/harbor-v03/ArtSource/README.md)
+**A05 灯塔救援**　在 `art/harbor-v03` 分支打开 `OceanCube/Assets/HarborArt/HarborArt.unity`，滑动方块，松手出发。上滑五次体验登船、放鲸和上岸。停稳后还可以预览水位。[操作示例和游戏截图](https://github.com/liyiyanya/Sea3D/blob/art/harbor-v03/ArtSource/README.md)
 
 **当前开发工程**　[团结引擎 1.11.4 · 打开与协作说明](OceanCube/README.md)。复测基础场景时用 Hub 打开 OceanCube，加载 Assets/Harbor.unity。以下内容介绍保留的网页参考版。
 
