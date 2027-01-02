@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using OceanCube.Gameplay;
 using UnityEngine;
 
 [Serializable]
@@ -24,6 +25,8 @@ public class Voyage
     public Turn initial;
     public int moveBudget;
     public Turn Current { get; private set; }
+    // 每个实例独立配置。没有绑定截面时保留原来的航线表行为。
+    public BridgePassage Bridge { get; set; }
     readonly Stack<Turn> history = new Stack<Turn>();
     public bool CanUndo => history.Count > 0;
 
@@ -39,14 +42,22 @@ public class Voyage
         Reset();
     }
 
+    public PassagePreview Inspect(string move)
+    {
+        if (Current.outcome != "playing") return default;
+        var route = Array.Find(edges, e => e.from == Current.node && e.pose == Current.pose && e.move == move);
+        return new PassagePreview(route, Bridge);
+    }
+
     public Route Preview(string move)
     {
-        if (Current.outcome != "playing") return null;
-        return Array.Find(edges, e => e.from == Current.node && e.pose == Current.pose && e.move == move);
+        var preview = Inspect(move);
+        return preview.CanSail ? preview.Candidate : null;
     }
 
     public bool Sail(Route route)
     {
+        // 确认前重新检查当前航段和水位，拒绝时不压栈、不触发登船或开闸。
         if (route == null || Preview(route.move) != route) return false;
         var s = Current;
         history.Push(s);
