@@ -1,4 +1,5 @@
 using UnityEngine;
+using OceanCube.Gameplay;
 
 // 美术场景使用相同的手势状态处理鼠标和单指。坐标以屏幕左下角为原点。
 public partial class OceanGame
@@ -34,10 +35,13 @@ public partial class OceanGame
             };
         }
 
+        public Rect tide => portrait ? new Rect(width-184,height-77,168,56)
+                                     : new Rect(width-196,32,164,45);
+
         public bool OverUI(Vector2 pos,bool measured)
         {
             Vector2 p=new Vector2(pos.x-safe.x,safe.yMax-pos.y)/scale;
-            return !safe.Contains(pos) || undo.Contains(p) || restart.Contains(p) ||
+            return !safe.Contains(pos) || tide.Contains(p) || undo.Contains(p) || restart.Contains(p) ||
                 panel.Contains(p) || (measured && measurement.Contains(p)) ||
                 (!portrait && p.x<285 && p.y<91);
         }
@@ -47,6 +51,9 @@ public partial class OceanGame
 
     void ResetGesture()
     {
+        tideMenu=false;
+        if(home && localTrial!=null && voyage.Bridge==localTrial)
+            voyage.Bridge=observedTrial=localTrial=null;
         CancelGesture();
         rotation=HarborCompass.Rotation(voyage.Current.pose);
     }
@@ -55,6 +62,8 @@ public partial class OceanGame
     {
         pointer=None;
         heldKey=KeyCode.None;
+        probe=default;
+        refused=null;
         direction=null;
         pull=0;
         choice=null;
@@ -65,8 +74,8 @@ public partial class OceanGame
 
     bool BeginSwipe(int id,Vector2 pos)
     {
-        if(pointer!=None || travel>0 || home || voyage.Current.outcome!="playing" ||
-           Layout.Current().OverUI(pos,look.Reading.HasValue)) return false;
+        if(tideMenu || pointer!=None || travel>0 || home || voyage.Current.outcome!="playing" ||
+           Layout.Current().OverUI(pos,Reading.HasValue)) return false;
         Ray ray=view.lens.ScreenPointToRay(pos);
         Ray local=new Ray(view.shell.InverseTransformPoint(ray.origin),view.shell.InverseTransformDirection(ray.direction));
         if(!new Bounds(Vector3.zero,Vector3.one*6).IntersectRay(local)) return false;
@@ -74,6 +83,33 @@ public partial class OceanGame
         origin=pos;
         pointer=id;
         return true;
+    }
+
+    PassagePreview probe;
+    PassageResult? refused;
+    float refusedUntil;
+
+    // 区分没有水道和进桥受阻。后者需要展示桥洞与读数，不能把候选航段交给确认。
+    Route Candidate => probe.Candidate ?? choice;
+    bool Obstructed => probe.Candidate!=null && !probe.CanSail;
+    PassageResult? Reading => refused ?? look.Reading;
+
+    void Aim(string selected)
+    {
+        direction=selected;
+        refused=null;
+        probe=selected==null ? default : voyage.Inspect(selected);
+        choice=probe.CanSail ? probe.Candidate : null;
+    }
+
+    void ReleaseTurn(bool farEnough)
+    {
+        var stop=farEnough && Obstructed ? probe.Clearance : null;
+        if(farEnough && choice!=null) Confirm();
+        CancelGesture();
+        // 快滑松开后也留出阅读拒航原因的时间。下次操作立即清除。
+        refused=stop;
+        refusedUntil=Time.unscaledTime+2.6f;
     }
 
     void MoveSwipe(int id,Vector2 pos,bool released)
@@ -89,16 +125,14 @@ public partial class OceanGame
             float angle=Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg;
             if(Mathf.Abs(Mathf.DeltaAngle(old*45,angle))<26) selected=direction;
         }
-        direction=selected;
-        choice=direction==null ? null : voyage.Preview(direction);
-        if(!released) return;
-        if(amount>=1 && choice!=null) Confirm();
-        CancelGesture();
+        Aim(selected);
+        if(released) ReleaseTurn(amount>=1);
     }
 
     void ReadGestures()
     {
-        if(Input.GetKeyDown(KeyCode.Escape)) { CancelGesture(); return; }
+        if(Input.GetKeyDown(KeyCode.Escape)) { tideMenu=false; CancelGesture(); return; }
+        if(tideMenu) return;
         if(Input.GetKeyDown(KeyCode.Z)){ voyage.Undo(); Restore(); return; }
         if(voyage.Current.outcome!="playing") return;
         if(Input.touchCount>0){
@@ -123,26 +157,31 @@ public partial class OceanGame
         }
         // 方向键同样按住预览，放开出发。Esc 可取消。
         for(int i=0;i<Arrows.Length;i++) if(Input.GetKeyDown(Arrows[i])){
-            heldKey=Arrows[i]; direction=HarborCompass.Directions[i*2];
-            choice=voyage.Preview(direction); pull=1;
+            heldKey=Arrows[i];
+            Aim(HarborCompass.Directions[i*2]); pull=1;
         }
-        if(heldKey!=KeyCode.None && Input.GetKeyUp(heldKey)){
-            if(choice!=null) Confirm();
-            CancelGesture();
-        }
+        if(heldKey!=KeyCode.None && Input.GetKeyUp(heldKey)) ReleaseTurn(true);
     }
 
     void UpdateHarbor()
     {
+        // 编辑器试航窗口关闭时可能在预览中解除配置。取消本次手势，避免松手误发船。
+        if(observedTrial!=voyage.Bridge){
+            observedTrial=voyage.Bridge;
+            tideMenu=false;
+            CancelGesture();
+        }
+        if(refused.HasValue && Time.unscaledTime>=refusedUntil) refused=null;
         if(!home && travel==0) ReadGestures();
-        if(pointer==None && Input.touchCount==0){
+        if(!tideMenu && pointer==None && Input.touchCount==0){
             if(Input.GetMouseButton(1)) yaw+=Input.GetAxis("Mouse X")*3;
             zoom=Mathf.Clamp(zoom-Input.mouseScrollDelta.y*.06f,.72f,1.4f);
         }
         var s=voyage.Current;
         Quaternion target=HarborCompass.Rotation(s.pose);
-        if(choice!=null){
-            var arrival=HarborCompass.Rotation(choice.nextPose);
+        var route=Candidate;
+        if(route!=null){
+            var arrival=HarborCompass.Rotation(route.nextPose);
             target=pointer==None ? arrival : Quaternion.Slerp(target,arrival,pull);
         } else if(direction!=null) {
             // 断开的水道只轻轻让位，回弹不耗步。
@@ -155,9 +194,9 @@ public partial class OceanGame
         }
         view.Focus(yaw,zoom);
         // 基础版水体网格不显示，独立美术版按真实方块姿态裁剪世界水平面。
-        view.Frame(0,ship,s.passenger,s.whale,home,saved,choice);
+        view.Frame(0,ship,s.passenger,s.whale,home,saved,route);
         view.shell.rotation=rotation;
         look.Synchronize(view,voyage.moveBudget-s.left,home,s.whale || (home && saved),
-            travel>0,choice,approachingBridge && travel>0);
+            travel>0,route,approachingBridge && travel>0,voyage.Bridge,probe.Clearance);
     }
 }

@@ -14,7 +14,7 @@ public partial class OceanGame : MonoBehaviour
 #if UNITY_EDITOR
     public Voyage TrialVoyage => voyage;
     public bool CanChangeTrial => voyage != null && !home && travel == 0 && choice == null
-        && voyage.Current.outcome == "playing";
+        && voyage.Current.outcome == "playing" && (!look || (!tideMenu && GestureIdle));
 #endif
     static string NameOf(string node)
     {

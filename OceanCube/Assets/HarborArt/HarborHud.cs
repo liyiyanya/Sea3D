@@ -43,13 +43,13 @@ public partial class OceanGame
 
     void BridgeCard(OceanCube.Gameplay.PassageResult sample)
     {
-        // 显示保守截面和所需尺寸。文字与颜色同时表达风险，提示不改变航行权限。
+        // 显示保守截面和所需尺寸。文字与颜色同时表达风险，预览和实际出航都由 Voyage 复核。
         Color accent=sample.CanPass ? Seafoam : Caution;
         Round(new Rect(32,453,256,170),new Color(.012f,.094f,.158f,.14f),20);
         Round(new Rect(32,449,256,170),Ink,20);
         Letter(new Rect(51,462,101,33),"断桥测算",18,Paper,true);
         Round(new Rect(167,465,101,27),accent,14);
-        Letter(new Rect(167,465,101,27),HarborBridge.Verdict(sample.Blockage),14,Ink,true,true);
+        Letter(new Rect(167,465,101,27),PassageLabel(sample),14,Ink,true,true);
 
         Color caption=new Color(.693f,.814f,.82f);
         Letter(new Rect(52,503,91,23),"参考截面",13,caption);
@@ -75,11 +75,13 @@ public partial class OceanGame
             Vector2 v=new Vector2(Mathf.Cos(angle),-Mathf.Sin(angle));
             var name=HarborCompass.Directions[j];
             bool active=direction==name;
-            bool open=voyage.Preview(name)!=null;
-            Color c=active ? (open?Gold:Caution) : (open?Seafoam:new Color(.24f,.36f,.38f));
-            if(active || open)
+            var option=voyage.Inspect(name);
+            bool open=option.CanSail;
+            bool obstructed=!open && option.Candidate!=null;
+            Color c=obstructed ? Caution : active ? (open?Gold:Caution) : open?Seafoam:new Color(.24f,.36f,.38f);
+            if(active || open || obstructed)
                 for(int k=10;k<=16;k+=2) Round(new Rect(p.x+v.x*k-1,p.y+v.y*k-1,2,2),c,1);
-            float r=active?4:open?3:2;
+            float r=active?4:open || obstructed?3:2;
             Round(new Rect(p.x+v.x*20-r,p.y+v.y*20-r,r*2,r*2),c,r);
         }
         Round(new Rect(p.x-4,p.y-4,8,8),Gold,4);
@@ -96,7 +98,9 @@ public partial class OceanGame
         bool playing=!home && s.outcome=="playing" && travel==0;
         bool blocked=direction!=null && choice==null;
         bool ready=choice!=null && (pointer==None || pull>=1);
-        bool measured=playing && HarborBridge.Approaches(choice) && look.Reading.HasValue;
+        var sample=Reading;
+        bool measured=playing && sample.HasValue && (refused.HasValue || HarborBridge.Approaches(Candidate));
+        bool stop=measured && !sample.Value.CanPass;
         string title=home?"我的港湾":won?(s.whale?"双重救援成功":"居民平安上岸"):
             lost?"航行步数用尽":s.passenger?"送居民前往灯塔":"到车站接上居民";
         string cue=home?(saved?"白鲸正在港湾等你。":"灯塔又亮起来了。"):lost?"撤销上一步，换条航线再试。":
@@ -105,13 +109,23 @@ public partial class OceanGame
             s.node=="PORT"?"滑动方块，松手出发。五步内将居民送到灯塔。":
             !s.passenger?"居民还在车站，先去接人。":s.node=="BRIDGE"?"向灯塔前进，或折返车站。":
             s.node=="GATE"?"转动水闸，帮白鲸游出隧道。":"留意水下的白鲸。";
-        if(measured) cue=choice.from=="GATE" ? "开闸放出白鲸，再沿标线驶入断桥。" : "小船将对准桥心，直行入桥。";
+        if(measured && !stop) cue=Candidate.from=="GATE" ? "开闸放出白鲸，再沿标线驶入断桥。" : "小船将对准桥心，直行入桥。";
         if(blocked) cue="这条水道不通。换个亮起的方向，松手不扣步。";
+        if(stop && voyage.Bridge!=null){
+            bool low=sample.Value.Blockage==OceanCube.Gameplay.PassageBlockage.InsufficientDepth;
+            float deficit=low ? voyage.Bridge.Draft-sample.Value.AvailableDepth :
+                voyage.Bridge.HeightAboveWater-sample.Value.AvailableHeadroom;
+            cue=(low ? $"水深差{deficit:F2}，船会搁浅。" : $"净高差{deficit:F2}，船顶会碰桥。")+
+                (EditorTrial ? "\n请在试航窗口换水位。" : "\n切回正常水位即可过桥。");
+        }
         if(travel>0){title="驶向"+NameOf(s.node)+"…";cue="正在航行";}
-        string hint=blocked?"此路不通":ready?"松开出发":direction!=null?"再滑远一点":"滑动方块";
+        string hint=stop?(refused.HasValue?"已停船":"无法进桥"):blocked?"此路不通":ready?"松开出发":direction!=null?"再滑远一点":"滑动方块";
         string sub=direction!=null?"滑回起点取消":"亮点指示可行方向";
+        if(voyage.Bridge!=null && direction==null && TideIndex>=3 && (s.node=="GATE" || s.node=="STATION"))
+            sub="橙点表示进桥受阻";
+        if(stop) sub=refused.HasValue?"没有消耗步数":"松开不会扣步";
         if(heldKey!=KeyCode.None) sub="按 Esc 取消";
-        string location=home?"已回港":NameOf(s.node)+(choice==null?"":"  →  "+NameOf(choice.to));
+        string location=home?"已回港":NameOf(s.node)+(Candidate==null?"":"  →  "+NameOf(Candidate.to));
         string budget=home?"":choice==null?"余 "+s.left+" 步":s.left+" → "+(s.left-1)+" 步";
         string hour=look.Hour<1.6f?"晴昼":look.Hour<3.6f?"落日":"月夜";
         var box=ui.panel;
@@ -128,10 +142,10 @@ public partial class OceanGame
             Letter(new Rect(31,82,w-146,51),cue,15,Ink);
             if(playing) Compass(new Vector2(w-62,95));
             if(measured){
-                var info=look.Reading.Value;
+                var info=sample.Value;
                 var r=ui.measurement;
                 Round(r,Ink,17);
-                Letter(new Rect(31,r.y+6,w-60,31),"断桥测算   "+HarborBridge.Verdict(info.Blockage),16,
+                Letter(new Rect(31,r.y+6,w-60,31),"断桥测算   "+PassageLabel(info),16,
                     info.CanPass?Seafoam:Caution,true);
                 Letter(new Rect(31,r.y+34,w-60,35),$"水深 {info.AvailableDepth:F2} / {HarborBridge.Draft:F2}     净高 {info.AvailableHeadroom:F2} / {HarborBridge.AirDraft:F2}",15,Paper);
             }
@@ -151,10 +165,10 @@ public partial class OceanGame
             Letter(new Rect(190,310,80,31),budget,16,Ink,true,true);
             if(playing){
                 Compass(new Vector2(81,391));
-                Letter(new Rect(124,366,150,26),hint,17,blocked?new Color(.74f,.25f,.07f):Jade,true);
+                Letter(new Rect(124,366,150,26),hint,17,(blocked || stop)?new Color(.74f,.25f,.07f):Jade,true);
                 Letter(new Rect(124,393,150,22),sub,14,Ink);
             }
-            if(measured) BridgeCard(look.Reading.Value);
+            if(measured) BridgeCard(sample.Value);
         }
         if(!home) for(int j=0;j<voyage.moveBudget;j++){
             float width=(box.width-42)/voyage.moveBudget;
@@ -163,7 +177,7 @@ public partial class OceanGame
         }
         if(travel==0){
             if(!home){
-                bool free=pointer==None && Input.touchCount<2;
+                bool free=!tideMenu && pointer==None && Input.touchCount<2;
                 if(IconButton(ui.undo,false,free && voyage.CanUndo)){voyage.Undo();Restore();}
                 if(IconButton(ui.restart,true,free)){voyage.Reset();Restore();}
             }
@@ -175,6 +189,7 @@ public partial class OceanGame
                 }
             }
         }
+        if(playing) DrawTides(ui);
         GUI.matrix=matrix;
     }
 }

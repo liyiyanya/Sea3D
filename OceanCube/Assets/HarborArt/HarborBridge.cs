@@ -13,6 +13,8 @@ public static class HarborBridge
         new Vector3(HalfWidth,Top,CenterZ), new Vector3(-HalfWidth,Top,CenterZ)
     };
 
+    public static BridgePassage Trial(float waterY) => new BridgePassage(Opening,Draft,AirDraft,waterY);
+
     // 只有桥洞立起且船驶到桥下的航段标定过。采样下界不是河床。
     public static bool Approaches(Route route) =>
         route != null && route.to=="BRIDGE" && route.nextPose==0 &&

@@ -12,10 +12,17 @@ public sealed class HarborLook : MonoBehaviour
     static readonly int Split = Shader.PropertyToID("_BridgeSplit");
     static readonly int Target = Shader.PropertyToID("_HarborTarget");
     MeshRenderer masonry;
-    Route lastPreview;
+    static readonly int SeaLevel = Shader.PropertyToID("_HarborWaterY");
+    Transform station;
+    float tideFrom, tideGoal, tideProgress=1;
+    public float WaterY { get; private set; }
     public OceanCube.Gameplay.PassageResult? Reading { get; private set; }
 
-    void OnDisable() => Shader.SetGlobalVector(Target, Vector4.zero);
+    void OnDisable()
+    {
+        Shader.SetGlobalVector(Target,Vector4.zero);
+        Shader.SetGlobalFloat(SeaLevel,0);
+    }
     public Transform[] glows;
     public float Hour { get; private set; }
 
@@ -28,8 +35,38 @@ public sealed class HarborLook : MonoBehaviour
         }
     }
 
-    public void Synchronize(SeaView scene, int sailed, bool home, bool opened, bool sailing, Route preview, bool entering)
+    void Tide(SeaView scene,float target)
     {
+        if(!initialized) {
+            // 车站是浮台，旅客与两盏站灯随台升降。灯塔和山城保留原高度。
+            station=scene.transform.Find("Station");
+            scene.resident.SetParent(station,true);
+            glows[1].SetParent(station,true);
+            glows[2].SetParent(station,true);
+            var rock=new MaterialPropertyBlock();
+            rock.SetFloat("_Island",1);
+            scene.transform.Find("Beacon").GetComponent<MeshRenderer>().SetPropertyBlock(rock);
+            scene.transform.Find("Village").GetComponent<MeshRenderer>().SetPropertyBlock(rock);
+        }
+        if(tideGoal!=target){
+            tideFrom=WaterY;
+            tideGoal=target;
+            tideProgress=0;
+        }
+        tideProgress=Mathf.MoveTowards(tideProgress,1,Time.deltaTime*2);
+        WaterY=tideProgress>=1 ? target : Mathf.SmoothStep(tideFrom,target,tideProgress);
+        Shader.SetGlobalFloat(SeaLevel,WaterY);
+        // SeaView.Frame 每帧先定位船和鲸。只叠加表现偏移，不改变航线的逻辑坐标。
+        Vector3 lift=Vector3.up*WaterY;
+        surface.localPosition=station.localPosition=lift;
+        scene.ship.position+=lift;
+        scene.whale.position+=lift;
+    }
+
+    public void Synchronize(SeaView scene, int sailed, bool home, bool opened, bool sailing, Route preview, bool entering,
+        OceanCube.Gameplay.BridgePassage trial, OceanCube.Gameplay.PassageResult? clearance)
+    {
+        Tide(scene,trial?.WaterY ?? HarborBridge.WaterY);
         float goal = home ? 5f : Mathf.Clamp(sailed, 0, 5);
         Hour = Mathf.MoveTowards(Hour, goal, Time.deltaTime * Mathf.Max(1.52f, 2.4f * Mathf.Abs(goal-Hour)));
         float day = 1 - Mathf.SmoothStep(0, 1, Hour/3f);
@@ -52,14 +89,17 @@ public sealed class HarborLook : MonoBehaviour
         }
         bridgePaint.SetFloat(Split,split);
         masonry.SetPropertyBlock(bridgePaint);
+        // 同一航段可能因试航水位切换而改变结论。读数立即更新，动画仅作表现。
+        Reading=clearance ?? HarborBridge.Sample(preview);
         Preview(scene,preview);
         gateDrop = Mathf.MoveTowards(gateDrop,opened ? 1.48f : 0,Time.deltaTime*2.84f);
         Vector3 gate = scene.gate.position;
-        gate.y = -Mathf.Abs(gate.y)-gateDrop;
+        gate.y = -Mathf.Abs(gate.y)-gateDrop+WaterY;
         sluice.position = gate;
 
         float t = Time.time;
         Vector3 delta = scene.ship.position-previous;
+        delta.y=0;
         if(initialized && sailing && delta.sqrMagnitude>1e-7f)
             course = -Mathf.Atan2(delta.z,delta.x)*Mathf.Rad2Deg;
         if(!sailing && delta.sqrMagnitude>.25f) course=-8;
@@ -106,10 +146,6 @@ public sealed class HarborLook : MonoBehaviour
 
     void Preview(SeaView scene, Route route)
     {
-        if (route!=lastPreview) {
-            Reading=HarborBridge.Sample(route);
-            lastPreview=route;
-        }
         if(route==null) {
             Shader.SetGlobalVector(Target,Vector4.zero);
             return;
@@ -118,7 +154,7 @@ public sealed class HarborLook : MonoBehaviour
         bool measured=Reading.HasValue;
         bool clear=measured && Reading.Value.CanPass;
         // W 为 0 时隐藏，1 为普通目的地，2 为已测量通过，3 为风险提示。
-        Shader.SetGlobalVector(Target,new Vector4(to.x,0,to.z,measured ? (clear ? 2 : 3) : 1));
+        Shader.SetGlobalVector(Target,new Vector4(to.x,WaterY,to.z,measured ? (clear ? 2 : 3) : 1));
         int count=measured ? 33 : 2;
         var line=scene.trail;
         line.widthMultiplier=measured ? .103f : .087f;
@@ -126,7 +162,7 @@ public sealed class HarborLook : MonoBehaviour
         for(int i=0;i<count;i++){
             float u=(float)i/(count-1);
             var p=measured ? HarborBridge.Approach(from,to,u) : Vector3.Lerp(from,to,u);
-            line.SetPosition(i,p+Vector3.up*.055f);
+            line.SetPosition(i,p+Vector3.up*(WaterY+.055f));
         }
     }
 }

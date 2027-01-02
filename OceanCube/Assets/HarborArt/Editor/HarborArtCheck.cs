@@ -31,7 +31,10 @@ public static class HarborArtCheck
         SeaSetup.Verify();
         EditorSceneManager.OpenScene(HarborArtSetup.ScenePath);
         OceanCube.Gameplay.Editor.PassageClearanceTests.Verify();
+        OceanCube.Gameplay.Editor.BridgePassageTests.Verify();
+        OceanCube.Gameplay.Editor.PassageIntegrationTests.Verify();
         HarborCompassCheck.Verify();
+        HarborTideCheck.Verify();
         HarborBridgeCheck.Verify(Object.FindObjectOfType<HarborLook>());
         SessionState.SetBool(Flag,true);
         Listen();
@@ -78,7 +81,7 @@ public static class HarborArtCheck
         frame=Time.frameCount;
         if(Time.time<next) return;
         try {
-            Require(!failed && Time.time<85,"错误或超时");
+            Require(!failed && Time.time<115,"错误或超时");
             var game=Object.FindObjectOfType<OceanGame>();
             var look=game.GetComponent<HarborLook>();
             var view=game.view;
@@ -98,7 +101,7 @@ public static class HarborArtCheck
             bool home=(bool)type.GetField("home",Hidden).GetValue(game);
             float hour=home ? 5f : voyage.moveBudget-state.left;
             Require(look.surface.localScale.x>=6*Mathf.Sqrt(3) &&
-                Mathf.Abs(look.surface.position.y)<.0001f,"水平截面不足");
+                Mathf.Abs(look.surface.position.y-look.WaterY)<.0001f,"水平截面不足");
             // MoveTowards 会精确抵达目标，再校验整点，避免在过渡的倒数一帧做断言。
             if((float)type.GetField("travel",Hidden).GetValue(game)>0 || look.Hour!=hour) return;
             void Snap(string file)=>Shot(view.lens,file);
@@ -121,7 +124,15 @@ public static class HarborArtCheck
                 float distance=(float)type.GetProperty("CommitDistance",Hidden).GetValue(game);
                 type.GetMethod("MoveSwipe",Hidden).Invoke(game,new object[]{id,center+delta*distance,end});
             }
-            next=Time.time+.64f;
+            bool Tide(int i)=>(bool)type.GetMethod("SetTide",Hidden).Invoke(game,new object[]{i});
+            void Aim(string move)=>type.GetMethod("Aim",Hidden).Invoke(game,new object[]{move});
+            void CheckTide(float y){
+                Require(Mathf.Abs(look.WaterY-y)<.0001f && Mathf.Abs(view.ship.position.y-y-.1f)<.0001f,
+                    "水面与船身未同步");
+                Require(Mathf.Abs(Shader.GetGlobalFloat("_HarborWaterY")-y)<.0001f &&
+                    Mathf.Abs(view.transform.Find("Station").position.y-y)<.0001f,"浮台与着色器水位");
+            }
+            next=Time.time+.7f;
             switch(stage++){
                 case 0: Require(state.left==5,"开局"); Snap("Day"); choice.SetValue(game,voyage.Preview("R")); break;
                 case 1: Require(look.Hour==0 && !voyage.CanUndo,"预览耗步"); Snap("Preview"); choice.SetValue(game,null); break;
@@ -199,6 +210,57 @@ public static class HarborArtCheck
                 case 25:
                     Require(state.outcome=="won" && state.left==2,"左上滑抵达灯塔");
                     Debug.Log("GESTURE_OK background, short, cancel, pointer ID, blocked, single commit, U D UL");
+                    voyage.Reset(); Call("Restore"); break;
+                case 26:
+                    Require(Tide(1),"正常试航");
+                    Sail("U"); Require(!Tide(3),"航行中换水位"); break;
+                case 27: Sail("U"); break;
+                case 28: Sail("U"); break;
+                case 29:
+                    Require(state.node=="GATE" && state.left==2 && !state.gate && Tide(3),"水闸高水位");
+                    break;
+                case 30:
+                    CheckTide(.05f); Aim("U");
+                    Require(!game.CanChangeTrial && !Tide(2),"受阻预览仍可切换");
+                    break;
+                case 31:
+                    Require(look.Reading.HasValue && !look.Reading.Value.CanPass &&
+                        Mathf.Abs(look.Reading.Value.AvailableHeadroom-.87f)<.0001f &&
+                        view.trail.enabled && choice.GetValue(game)==null,"拒航丢失净高或轨迹");
+                    Call("CancelGesture");
+                    Require(Begin(-1,center),"高水位拾取"); Drag(-1,Vector2.up*1.5f,true);
+                    Require(voyage.Current.Equals(state) && Tide(4),"拒航开闸、放鲸或扣步"); break;
+                case 32: CheckTide(-1.04f); Aim("U"); break;
+                case 33:
+                    Require(look.Reading.HasValue && !look.Reading.Value.CanPass &&
+                        Mathf.Abs(look.Reading.Value.AvailableDepth-.16f)<.0001f &&
+                        Mathf.Abs(view.trail.GetPosition(1).y+.985f)<.0001f,"水深或航线位置");
+                    Call("CancelGesture"); Require(Tide(2),"临界水位"); break;
+                case 34:
+                    CheckTide(.03f); Aim("U"); break;
+                case 35:
+                    Require(look.Reading.HasValue && look.Reading.Value.CanPass &&
+                        Mathf.Abs(look.Reading.Value.AvailableHeadroom-.89f)<.0001f,"临界不可通过");
+                    Call("CancelGesture");
+                    Require(Begin(17,center),"临界拾取"); Drag(17,Vector2.up*1.5f,true); break;
+                case 36:
+                    Require(state.node=="BRIDGE" && state.whale && state.gate && state.left==1,"未放鲸");
+                    voyage.Undo(); Call("Restore"); Require(Tide(0),"退出试航"); break;
+                case 37:
+                    CheckTide(0);
+                    Require(state.node=="GATE" && !state.whale && !state.gate && state.left==2 &&
+                        voyage.Bridge==null,"撤销或默认规则未恢复");
+                    voyage.Bridge=HarborBridge.Trial(.05f);
+                    Require(!Tide(4),"覆盖了编辑器配置"); break;
+                case 38: Aim("U"); break;
+                case 39:
+                    Require(look.Reading.HasValue && !look.Reading.Value.CanPass,"编辑器配置未生效");
+                    voyage.Bridge=null; break;
+                case 40:
+                    CheckTide(0);
+                    Require(game.CanChangeTrial && !look.Reading.HasValue && !view.trail.enabled &&
+                        state.left==2 && !state.whale,"关闭试航窗口后残留预览");
+                    Debug.Log("A04_OK gate, four tides, preview lock, blocked, release, undo, editor detach");
                     Done(!failed); break;
             }
         } catch(Exception ex) { Debug.LogException(ex); Done(false); }

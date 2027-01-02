@@ -16,6 +16,7 @@ Shader "OceanCube/Depth"
             float4 frag(Pixel i):SV_Target
             {
                 float3 p=i.pos;
+                p.y-=_HarborWaterY;
                 float depth=saturate(-p.y*.323);
                 float wave=sin(p.y*3+seconds*.32)*.059;
                 float3 sea=pool(depth);

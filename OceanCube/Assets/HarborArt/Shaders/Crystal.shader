@@ -23,6 +23,7 @@ Shader "OceanCube/Crystal"
                 float inner=1-smoothstep(.001,.002+width,abs(edge-.051));
                 float seam=outer*.954+bevel*.393+inner*.333;
                 float3 p=i.pos;
+                p.y-=_HarborWaterY;
                 float3 sky=palette(float3(.942,1,1),float3(1,.916,.746),float3(.557,.937,1));
                 float3 v=GetWorldSpaceNormalizeViewDir(i.pos);
                 float fresnel=pow(1-saturate(dot(i.normal,v)),2);
