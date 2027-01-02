@@ -10,6 +10,11 @@ public class OceanGame : MonoBehaviour
     bool home, saved;
     Font font;
     const string WhaleKey="OceanCube.L01.Whale";
+#if UNITY_EDITOR
+    public Voyage TrialVoyage => voyage;
+    public bool CanChangeTrial => voyage != null && !home && travel == 0 && choice == null
+        && voyage.Current.outcome == "playing";
+#endif
     static string NameOf(string node)
     {
         switch(node){
