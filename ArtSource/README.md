@@ -1,6 +1,27 @@
-# 失落的灯塔 · A04 水位试航
+# 失落的灯塔 · A05 灯塔救援
 
 在 `art/harbor-v03` 分支，用团结引擎 1.11.4 打开 `OceanCube`，双击 [HarborArt.unity](../OceanCube/Assets/HarborArt/HarborArt.unity)，按 ▶ 播放。打开 [Harbor.unity](../OceanCube/Assets/Harbor.unity) 会进入玩法组用来对照的基础场景。
+
+## A05 · 跟着居民走一遍
+
+先保持默认水位。**上滑、下滑、左上滑**，三步抵达灯塔。船到站后留意船头的黄衣旅客。终点移到了灯塔台阶前，居民下船后会走上石阶。试着撤销，居民会随船回到断桥。
+
+想同时救白鲸，重来后**连续上滑五次**。第三步抵达水闸，第四步开闸，第五步到灯塔。途中可以看到船尾碎浪、黄昏的远帆和入夜后的灯塔光束。
+
+![双重救援后的灯塔](Previews/A05Beacon.png)
+
+| 黄昏 · 居民在船头 | 开闸 · 白鲸换气 |
+| --- | --- |
+| ![水闸](Previews/A05Dusk.png) | ![开闸](Previews/A05Rise.png) |
+
+**预览水位**　停船后打开「水位试航」。电脑用鼠标悬停，触屏按住档位。移开或取消就回到原水位，选中才改变通行判断。预览不消耗步数，不影响撤销。按步数自动变化的潮位仍待 G04 接口确定。
+
+<details>
+<summary>查看三步送达的竖屏模拟画面</summary>
+
+![居民走到灯塔门前](Previews/A05Portrait.png)
+
+</details>
 
 ## 一分钟试出水位差别
 
@@ -70,12 +91,14 @@
 
 ## 复测方法
 
-在命令行运行 `Tuanjie.exe -batchmode -force-d3d11 -projectPath "<OceanCube 的绝对路径>" -executeMethod HarborArtCheck.Run -logFile "<日志路径>"`，脚本完成后自行退出。用未被其他编辑器占用的工程副本测试。成功标志为 `SEA_OK rules`、`SEA_OK scene + URP`、`G01_OK`、`G02_OK`、`G03_OK`、`COMPASS_OK`、`TIDE_OK`、`A03_OK`、`GESTURE_OK`、`A04_OK` 和 `ART_OK`。相机画面输出到工程的 `Logs/`，不含屏幕界面。
+在命令行运行 `Tuanjie.exe -batchmode -force-d3d11 -projectPath "<OceanCube 的绝对路径>" -executeMethod HarborArtCheck.Run -logFile "<日志路径>"`，脚本完成后自行退出。用未被其他编辑器占用的工程副本测试。成功标志为 `SEA_OK rules`、`SEA_OK scene + URP`、`G01_OK`、`G02_OK`、`G03_OK`、`COMPASS_OK`、`TIDE_OK`、`A03_OK`、`GESTURE_OK`、`A04_OK`、`A05_OK` 和 `ART_OK`。相机画面输出到工程的 `Logs/`，不含屏幕界面。
 
 只有需要从基础场景重新生成美术副本时才使用 `HarborArtCheck.Rebuild`，它会重写独立的 HarborArt.unity。若手工调整过该场景，请先检查更改。
 
 ## 联调记录
 
+- [HarborRescue.cs](../OceanCube/Assets/HarborArt/HarborRescue.cs) 复用场景内的旅客和白鲸模型，最后一段预览和实航共用同一条靠岸曲线。[HarborWake.cs](../OceanCube/Assets/HarborArt/HarborWake.cs) 按船体实际位置记录短航迹。撤销和重来会清空航迹。
+- A05 在播放模式中验证了四档悬停命中、取消、低潮浮台、登船、上岸、撤销和重来。Windows 测试程序通过鼠标和触点处理方法走完三步与五步路线，核对船头和台阶位置。
 - [HarborTide.cs](../OceanCube/Assets/HarborArt/HarborTide.cs) 提供可选的试航入口。沿用 [G03](https://github.com/liyiyanya/Sea3D/pull/3) 的 `Voyage.Inspect` 取得候选路线、测量和通行结论。航行前由 `Voyage.Sail` 复核，未配置时按 [A03 截面](Bridge.md) 给出参考值。
 - 在「一立方海 → 玩法 → G03 断桥试航」窗口挂上外部配置时，游戏内入口只读。关闭窗口会解除该配置并取消当前预览。基础场景使用固定画面水位，美术场景会随配置改变水面和船只位置。两者只在已标定的断桥入口进行测算。
 - Windows、团结引擎 1.11.4、D3D11。原版和美术场景均通过播放检查。八向图遍历 79 个状态、100 次转移。[试航测试](../OceanCube/Assets/HarborArt/Editor/HarborTideCheck.cs) 对照全部 43 条航段和 11 个进桥入口，检查过期预览、受阻不耗步、不放鲸、撤销与关闭试航。测试不写入玩家存档。

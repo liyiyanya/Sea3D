@@ -13,6 +13,38 @@ Shader "OceanCube/Lagoon"
             #pragma fragment frag
             #include "HarborCommon.hlsl"
 
+            // 船艏方向、浪强、靠岸波纹进度。每个航迹点记录世界 XZ 和波龄。
+            float4 _WakeHull, _WakeTrack[5], _WhaleRipple;
+
+            float wakeFoam(float2 uv, float2 hull, float n)
+            {
+                float age=_WakeHull.w;
+                float ring=abs(length(hull*float2(.78,1))-.32-age*.84-.063*n);
+                float arrival=(1-smoothstep(.009,.046,ring))*age*(1-age)*2.4;
+                if(_WakeHull.z<=0) return arrival;
+
+                // 找到水面片元最近的实际航段。浪峰向两侧传播，逐渐破碎。
+                float3 from=float3(_HarborBoat.xz,0);
+                float nearest=100, time=0;
+                [unroll] for(int j=0;j<5;j++){
+                    float3 to=_WakeTrack[j].xyz;
+                    float3 leg=to-from;
+                    float along=saturate(dot(uv-from.xy,leg.xy)/max(dot(leg.xy,leg.xy),.00001));
+                    float3 foot=from+along*leg;
+                    float2 offset=uv-foot.xy;
+                    float d2=dot(offset,offset);
+                    if(d2<nearest){ nearest=d2; time=foot.z; }
+                    from=to;
+                }
+                float width=.215+1.13*time+.083*(n-.5);
+                float side=sqrt(nearest);
+                float crest=1-smoothstep(.012,.069,abs(side-width));
+                float lace=1-smoothstep(.007,.036,abs(side-.74*width));
+                float churn=(1-smoothstep(.015,.17,side))*smoothstep(.42,.69,n);
+                float strength=_WakeHull.z*smoothstep(-.28,.17,-hull.x)*(1-smoothstep(.22,.48,time));
+                return arrival+strength*((crest+.51*lace)*(.42+.57*n)+churn);
+            }
+
             float4 frag(Pixel i):SV_Target
             {
                 float3 p=i.pos;
@@ -42,7 +74,10 @@ Shader "OceanCube/Lagoon"
                 float shadow=.32*exp(-2.36*length((uv-float2(2.47,-1.064))*float2(1,.66)));
                 shadow+=.43*exp(-1.53*length(uv-float2(-1.78,2.08)));
                 shadow+=.317*exp(-length(uv-float2(2.32,2.24))*1.05);
-                float boat=length(d*float2(.69,1.44));
+                float2 bow=_WakeHull.xy;
+                if(dot(bow,bow)<.5) bow=float2(1,0);
+                float2 hull=float2(dot(d,bow),dot(d,float2(-bow.y,bow.x)));
+                float boat=length(hull*float2(.69,1.44));
                 shadow+=.48*exp(-boat*boat*4.6);
                 c*=1-saturate(shadow);
                 float rim=abs(boat-.485-.076*sin(atan2(d.y,d.x)*4+t)-.04*n);
@@ -52,6 +87,19 @@ Shader "OceanCube/Lagoon"
                 float wakes=arcs+foam+smoothstep(.765,.851,n)*1.76;
                 c=lerp(c,gold*1.13,saturate(wakes)*.823);
                 c+=float3(1,.59,.197)*(night+dusk*.71)*exp(-abs(p.x+1.78)*5)*exp(-abs(p.z-2.08)*.743)*(.37+glimmer);
+                if(_WakeHull.z>0 || (_WakeHull.w>0 && _WakeHull.w<1)){
+                    float3 froth=palette(float3(.84,1,.95),float3(1,.90,.70),float3(.48,.94,1));
+                    c=lerp(c,froth,saturate(wakeFoam(uv,hull,n)));
+                }
+                if(_WhaleRipple.z>.05){
+                    float2 relative=(uv-_WhaleRipple.xy)*float2(.61,1);
+                    float radius=length(relative)+n*.068;
+                    float age=frac(seconds*.89);
+                    float wave=1-smoothstep(.012,.049,abs(radius-.41-age*.39));
+                    float splash=1-smoothstep(.014,.072,abs(radius-.32-.12*_WhaleRipple.w));
+                    float pattern=wave*(1-age)*.68+splash*(.29+_WhaleRipple.w);
+                    c=lerp(c,float3(.72,.99,1),saturate(pattern*_WhaleRipple.z*(.41+n)));
+                }
                 // 水面光圈定位目标，颜色与航线和测深卡一致。
                 if (_HarborTarget.w>.5) {
                     float range=length(uv-_HarborTarget.xz);

@@ -51,6 +51,7 @@ public partial class OceanGame
 
     void ResetGesture()
     {
+        look.RestoreMotion();
         tideMenu=false;
         if(home && localTrial!=null && voyage.Bridge==localTrial)
             voyage.Bridge=observedTrial=localTrial=null;
@@ -69,8 +70,8 @@ public partial class OceanGame
         choice=null;
     }
 
-    void OnApplicationFocus(bool focused) { if(!focused && look) CancelGesture(); }
-    void OnApplicationPause(bool paused) { if(paused && look) CancelGesture(); }
+    void OnApplicationFocus(bool focused) { if(!focused && look) { tideMenu=false; CancelGesture(); } }
+    void OnApplicationPause(bool paused) { if(paused && look) { tideMenu=false; CancelGesture(); } }
 
     bool BeginSwipe(int id,Vector2 pos)
     {
@@ -177,6 +178,7 @@ public partial class OceanGame
             if(Input.GetMouseButton(1)) yaw+=Input.GetAxis("Mouse X")*3;
             zoom=Mathf.Clamp(zoom-Input.mouseScrollDelta.y*.06f,.72f,1.4f);
         }
+        ReadTidePreview();
         var s=voyage.Current;
         Quaternion target=HarborCompass.Rotation(s.pose);
         var route=Candidate;
@@ -194,9 +196,10 @@ public partial class OceanGame
         }
         view.Focus(yaw,zoom);
         // 基础版水体网格不显示，独立美术版按真实方块姿态裁剪世界水平面。
-        view.Frame(0,ship,s.passenger,s.whale,home,saved,route);
+        Vector3 display=s.node=="LIGHT" ? HarborLook.ToLight(Mathf.SmoothStep(0,1,1-travel)) : ship;
+        view.Frame(0,display,s.passenger,s.whale,home,saved,route);
         view.shell.rotation=rotation;
-        look.Synchronize(view,voyage.moveBudget-s.left,home,s.whale || (home && saved),
-            travel>0,route,approachingBridge && travel>0,voyage.Bridge,probe.Clearance);
+        look.Synchronize(view,s,voyage.moveBudget-s.left,home,s.whale || (home && saved),
+            travel>0,route,approachingBridge && travel>0,DisplayWater,probe.Clearance);
     }
 }

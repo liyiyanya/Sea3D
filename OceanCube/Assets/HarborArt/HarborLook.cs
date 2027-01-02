@@ -2,7 +2,7 @@ using UnityEngine;
 
 // 只读取已提交的步数。预览时桥和水面仍会运动，时间保持不变。
 [ExecuteAlways]
-public sealed class HarborLook : MonoBehaviour
+public sealed partial class HarborLook : MonoBehaviour
 {
     public Transform surface, launch, beluga, bridge, sluice;
     Vector3 previous;
@@ -20,6 +20,8 @@ public sealed class HarborLook : MonoBehaviour
 
     void OnDisable()
     {
+        wake.Clear();
+        Shader.SetGlobalVector("_WhaleRipple",Vector4.zero);
         Shader.SetGlobalVector(Target,Vector4.zero);
         Shader.SetGlobalFloat(SeaLevel,0);
     }
@@ -63,10 +65,10 @@ public sealed class HarborLook : MonoBehaviour
         scene.whale.position+=lift;
     }
 
-    public void Synchronize(SeaView scene, int sailed, bool home, bool opened, bool sailing, Route preview, bool entering,
-        OceanCube.Gameplay.BridgePassage trial, OceanCube.Gameplay.PassageResult? clearance)
+    public void Synchronize(SeaView scene, Turn state, int sailed, bool home, bool opened, bool sailing, Route preview, bool entering,
+        float displayWater, OceanCube.Gameplay.PassageResult? clearance)
     {
-        Tide(scene,trial?.WaterY ?? HarborBridge.WaterY);
+        Tide(scene,displayWater);
         float goal = home ? 5f : Mathf.Clamp(sailed, 0, 5);
         Hour = Mathf.MoveTowards(Hour, goal, Time.deltaTime * Mathf.Max(1.52f, 2.4f * Mathf.Abs(goal-Hour)));
         float day = 1 - Mathf.SmoothStep(0, 1, Hour/3f);
@@ -110,15 +112,16 @@ public sealed class HarborLook : MonoBehaviour
         bool docked=(waterline-SeaView.Port("BRIDGE")).sqrMagnitude<.0001f;
         // 在车站沿码头停靠，让船艏避开栈桥。
         if(!entering && (waterline-SeaView.Port("STATION")).sqrMagnitude < .36f)
-            course=course>0 ? 90 : -90;
+            course=90;
         if(docked || (entering && scene.ship.position.z >= .20f)) course=-90;
+        if(state.node=="LIGHT" && !sailing) course=180;
         // 撤销可直接恢复到桥洞，船身同时复位到中线。
-        bearing = docked && !sailing ? course : Mathf.MoveTowardsAngle(bearing,course,Time.deltaTime*355);
+        bearing = (docked || restoring || state.node=="STATION" || state.node=="LIGHT") && !sailing ? course : Mathf.MoveTowardsAngle(bearing,course,Time.deltaTime*355);
         launch.localPosition = Vector3.up * (HarborBridge.Bob*Mathf.Sin(t*2.34f)+HarborBridge.RestOffset);
         launch.localRotation = Quaternion.Euler(HarborBridge.Roll*Mathf.Sin(t*2.15f), bearing,
             HarborBridge.Pitch*Mathf.Sin(t*1.63f));
-        beluga.localPosition = new Vector3((opened?-.22f:.254f)+.109f*Mathf.Sin(t*.72f), (opened?-.032f:-.192f)+.045f*Mathf.Sin(t*1.53f), .02f);
-        beluga.localRotation = Quaternion.Euler(0, 6*Mathf.Cos(t*.77f), -5+3*Mathf.Sin(t*1.3f));
+        Rescue(scene,state,home,opened,sailing);
+        wake.Update(scene.ship.position,bearing,sailing,Time.deltaTime);
 
         var camera = scene.lens;
         Rect screen=Screen.safeArea;
@@ -151,17 +154,19 @@ public sealed class HarborLook : MonoBehaviour
             return;
         }
         Vector3 from=SeaView.Port(route.from), to=SeaView.Port(route.to);
+        bool landing=route.to=="LIGHT";
+        if(landing) to=ToLight(1);
         bool measured=Reading.HasValue;
         bool clear=measured && Reading.Value.CanPass;
         // W 为 0 时隐藏，1 为普通目的地，2 为已测量通过，3 为风险提示。
         Shader.SetGlobalVector(Target,new Vector4(to.x,WaterY,to.z,measured ? (clear ? 2 : 3) : 1));
-        int count=measured ? 33 : 2;
+        int count=measured ? 33 : landing ? 18 : 2;
         var line=scene.trail;
         line.widthMultiplier=measured ? .103f : .087f;
         line.positionCount=count;
         for(int i=0;i<count;i++){
             float u=(float)i/(count-1);
-            var p=measured ? HarborBridge.Approach(from,to,u) : Vector3.Lerp(from,to,u);
+            var p=measured ? HarborBridge.Approach(from,to,u) : landing ? ToLight(u) : Vector3.Lerp(from,to,u);
             line.SetPosition(i,p+Vector3.up*(WaterY+.055f));
         }
     }

@@ -132,6 +132,12 @@ public static class HarborArtCheck
                 Require(Mathf.Abs(Shader.GetGlobalFloat("_HarborWaterY")-y)<.0001f &&
                     Mathf.Abs(view.transform.Find("Station").position.y-y)<.0001f,"浮台与着色器水位");
             }
+            void CheckDeck(){
+                Vector3 deck=look.launch.InverseTransformPoint(look.Traveller.position);
+                Require(look.Traveller.gameObject.activeInHierarchy &&
+                    deck.x>.29f && deck.x<.465f && Mathf.Abs(deck.z)<.13f && deck.y>.18f && deck.y<.31f,
+                    "旅客未在船头");
+            }
             next=Time.time+.7f;
             switch(stage++){
                 case 0: Require(state.left==5,"开局"); Snap("Day"); choice.SetValue(game,voyage.Preview("R")); break;
@@ -261,6 +267,61 @@ public static class HarborArtCheck
                     Require(game.CanChangeTrial && !look.Reading.HasValue && !view.trail.enabled &&
                         state.left==2 && !state.whale,"关闭试航窗口后残留预览");
                     Debug.Log("A04_OK gate, four tides, preview lock, blocked, release, undo, editor detach");
+                    voyage.Reset(); Call("Restore"); break;
+                case 41:
+                    Require(look.Traveller && !state.passenger && !voyage.CanUndo,"旅客初始状态");
+                    var layout=type.GetNestedType("Layout",BindingFlags.NonPublic);
+                    var ui=layout.GetMethod("Current").Invoke(null,null);
+                    var screen=(Rect)layout.GetField("safe").GetValue(ui);
+                    var scale=(float)layout.GetField("scale").GetValue(ui);
+                    for(int i=1;i<=4;i++){
+                        var row=(Rect)type.GetMethod("TideRow",BindingFlags.Static|BindingFlags.NonPublic)
+                            .Invoke(null,new object[]{ui,i});
+                        Vector2 pos=new Vector2(screen.x+scale*row.center.x,screen.yMax-scale*row.center.y);
+                        int selected=(int)type.GetMethod("HoverTide",Hidden).Invoke(game,new[]{ui,(object)pos});
+                        Require(selected==i,"水位行命中");
+                        type.GetField("tideMenu",Hidden).SetValue(game,true);
+                        type.GetField("tideHover",Hidden).SetValue(game,i);
+                        float water=(float)type.GetProperty("DisplayWater",Hidden).GetValue(game);
+                        Require(water==new[]{0f,0f,.03f,.05f,-1.04f}[i] && voyage.Bridge==null &&
+                            voyage.Current.Equals(state) && !voyage.CanUndo,"悬停更改试航配置");
+                    }
+                    type.GetField("tideMenu",Hidden).SetValue(game,false);
+                    Require((float)type.GetProperty("DisplayWater",Hidden).GetValue(game)==0 && Tide(4),
+                        "预览结束水位未还原"); break;
+                case 42:
+                    CheckTide(-1.04f);
+                    Require(Vector3.Distance(look.Traveller.position,view.resident.position)<.04f,
+                        "旅客没有随浮台下降");
+                    Require(Shader.GetGlobalVector("_WakeHull").z==0,"水位变化产生假航迹");
+                    Sail("U"); break;
+                case 43:
+                    Require(state.passenger && state.node=="STATION","低潮接人"); break;
+                case 44:
+                    CheckDeck(); Require(Tide(2),"水位切换失败"); break;
+                case 45:
+                    CheckDeck(); CheckTide(.03f);
+                    Require(Shader.GetGlobalVector("_WakeHull").z==0,"静止船只出现尾浪");
+                    Sail("D"); break;
+                case 46:
+                    CheckDeck(); Aim("UL"); break;
+                case 47:
+                    Require(Vector3.Distance(view.trail.GetPosition(view.trail.positionCount-1),
+                        HarborLook.ToLight(1)+Vector3.up*(look.WaterY+.055f))<.001f,"台阶航线不一致");
+                    Call("CancelGesture"); Sail("UL"); next=Time.time+2.05f; break;
+                case 48:
+                    Require(state.outcome=="won" && Vector3.Distance(look.Traveller.position,
+                        new Vector3(-1.78f,.54f,1.51f))<.02f,"台阶上岸");
+                    voyage.Undo(); Call("Restore"); break;
+                case 49:
+                    CheckDeck();
+                    Require(state.node=="BRIDGE" && Shader.GetGlobalVector("_WakeHull").z==0,
+                        "撤销未还原或留下尾浪");
+                    voyage.Reset(); Call("Restore"); Require(Tide(0),"恢复正常规则"); break;
+                case 50:
+                    Require(!state.passenger && !state.whale && look.WaterY==0 &&
+                        Vector3.Distance(look.Traveller.position,view.resident.position)<.04f,"重开旅客未复位");
+                    Debug.Log("A05_OK four previews, floating dock, passenger, route, delivery, undo, reset");
                     Done(!failed); break;
             }
         } catch(Exception ex) { Debug.LogException(ex); Done(false); }

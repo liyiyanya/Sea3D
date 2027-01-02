@@ -118,7 +118,19 @@ public partial class OceanGame
             cue=(low ? $"水深差{deficit:F2}，船会搁浅。" : $"净高差{deficit:F2}，船顶会碰桥。")+
                 (EditorTrial ? "\n请在试航窗口换水位。" : "\n切回正常水位即可过桥。");
         }
-        if(travel>0){title="驶向"+NameOf(s.node)+"…";cue="正在航行";}
+        if(playing && direction==null && !stop){
+            if(s.node=="STATION" && s.passenger) cue=s.whale?"居民已上船，白鲸也安全了。":"居民已上船。\n可以走断桥，或绕去鲸湾。";
+            if(s.node=="BAY" && s.passenger && !s.whale) cue="白鲸困在水下。\n前往水闸，帮它脱困。";
+            if(tideMenu && tideHover!=0){
+                title=TideNames[tideHover]+"预览";
+                cue="水面 "+Meter(Tides[tideHover])+"   "+TideNotes[tideHover]+"\n选中才会改变试航水位。";
+            }
+        }
+        if(travel>0){
+            title="驶向"+NameOf(s.node)+"…";
+            cue=s.node=="STATION"?"小船正靠近浮台。":s.node=="LIGHT"?"沿着灯光，驶向岸边的台阶。":
+                s.node=="BRIDGE" && s.whale?"水闸打开了！白鲸正在上浮。":"沿水道航行中。";
+        }
         string hint=stop?(refused.HasValue?"已停船":"无法进桥"):blocked?"此路不通":ready?"松开出发":direction!=null?"再滑远一点":"滑动方块";
         string sub=direction!=null?"滑回起点取消":"亮点指示可行方向";
         if(voyage.Bridge!=null && direction==null && TideIndex>=3 && (s.node=="GATE" || s.node=="STATION"))
@@ -150,7 +162,7 @@ public partial class OceanGame
                 Letter(new Rect(31,r.y+34,w-60,35),$"水深 {info.AvailableDepth:F2} / {HarborBridge.Draft:F2}     净高 {info.AvailableHeadroom:F2} / {HarborBridge.AirDraft:F2}",15,Paper);
             }
         } else {
-            Color tint=Color.Lerp(Ink,Paper,Mathf.SmoothStep(0,1,look.Hour/4));
+            Color tint=look.Hour<1.62f ? Ink : Paper;
             Round(new Rect(32,32,42,42),Ink,21);
             Round(new Rect(51,40,12,12),Gold,6);
             for(int j=0;j<2;j++)

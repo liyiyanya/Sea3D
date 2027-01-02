@@ -51,6 +51,9 @@ Shader "OceanCube/Porcelain"
                 shaded*=lerp(float3(1,1,1),float3(.54,.72,.68),exposed);
                 float halo=length(p-float3(-1.78,2.355,2.08));
                 float warm=exp(-halo*2.4)+.67*exp(-2.53*length(p-float3(2.43,.77+_HarborWaterY,-1.5)));
+                // 落日后，台阶和甲板上的旅客由门灯与船灯补光。
+                warm+=.85*exp(-3.08*length(p-float3(-1.78,.83,1.62)));
+                warm+=.69*exp(-3.4*length(p-(_HarborBoat.xyz+float3(0,.47,0))));
                 shaded+=float3(.99,.526,.12)*warm*(dusk*.61+night);
                 if(i.color.a<.17) shaded=palette(float3(1,.79,.34),float3(1,.834,.417),float3(1,.96,.663));
                 float depth=saturate(-above*.334);
